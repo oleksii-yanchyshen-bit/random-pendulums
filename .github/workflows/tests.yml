@@ -23,6 +23,7 @@ jobs:
       - name: Render historical timeout regression at full quality
         run: |
           python generate_pendulum_simulation.py \
+            --scene pendulum --no-post \
             --seed 233448924 --max-attempts 1 --attempt-timeout 240 \
             --t-max 16 --max-links 280 -o smoke.mp4
           test -s smoke.mp4

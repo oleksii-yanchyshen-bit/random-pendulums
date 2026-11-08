@@ -1,6 +1,6 @@
 name: Daily pendulum
 
-# Posts a fresh randomized chain-pendulum-network animation to the
+# Posts a fresh randomized pendulum or elastic-network animation to the
 # Telegram channel once per day.
 
 on:
@@ -56,6 +56,7 @@ jobs:
           # Keep the same scene limits, tolerances, frames and resolution.
           python generate_pendulum_simulation.py \
               -V \
+              --scene random \
               --max-attempts 10 \
               --attempt-timeout 240 \
               --t-max 16 \

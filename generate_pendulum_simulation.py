@@ -13,8 +13,10 @@
 # bridge are tied to springs, so its pivot is itself a free, dynamical
 # point in space.
 
-# Without ``-T`` and ``-N`` arguments, the script just writes a GIF to disk.
-# With them, it also publishes the GIF to the given Telegram channel.
+# Half of daily runs use these classic networks; the rest are elastic
+# rings, suspended meshes, or rings of spring-coupled pendulums.
+# Without Telegram credentials, the script just writes an MP4 to disk.
+# ``--no-post`` always keeps the result local, even with credentials set.
 
 # The first attempt that runs to completion is accepted, no quality
 # filtering — with very low damping the system rarely produces a boring
@@ -37,6 +39,7 @@ from typing import Optional
 
 import numpy as np
 
+from elastic_scenes import ELASTIC_SCENES
 from pendulum_system import (
     simulate_network,
     animate_network,
@@ -63,6 +66,63 @@ ENABLE_CREATION_DATE = True      # stamp the creation date on the animation
 ENABLE_MULTIBOB_PENDULUMS = True  # occasional long chains with a few heavy
                                   # masses inserted along them -> double /
                                   # triple / multi-bob pendulums
+
+
+SCENE_WEIGHTS = {"pendulum": 0.5, "ring": 1 / 6, "mesh": 1 / 6, "pendulum_ring": 1 / 6}
+SCENE_NAMES = {
+    "pendulum": "Chain pendulum network",
+    "ring": "Elastic ring",
+    "mesh": "Suspended elastic mesh",
+    "pendulum_ring": "Pendulum ring",
+}
+
+
+def select_scene(rng: np.random.Generator, requested: str = "random") -> str:
+    if requested == "random":
+        return str(rng.choice(list(SCENE_WEIGHTS), p=list(SCENE_WEIGHTS.values())))
+    if requested not in SCENE_WEIGHTS:
+        raise ValueError(f"Unknown scene: {requested}")
+    return requested
+
+
+def sample_scene(rng: np.random.Generator, scene: str, **classic_options) -> dict:
+    if scene == "pendulum":
+        return sample_parameters(rng, **classic_options)
+    return ELASTIC_SCENES[scene](rng)
+
+
+def scene_title(scene: str, params: dict) -> str | None:
+    if scene == "pendulum":
+        return None
+    count = len(params["chains"])
+    detail = {"ring": f"{count} masses | horizontal plane",
+              "mesh": f"{count} nodes | one moving support",
+              "pendulum_ring": f"{count} chains | elastic connections"}[scene]
+    return f"{SCENE_NAMES[scene]}\n{detail}"
+
+
+def build_caption(scene: str, params: dict, seed: int) -> str:
+    chains, springs = params["chains"], params["springs"]
+    n_bridges = sum("pivot" not in c and "pivot_drive" not in c for c in chains)
+    n_driven = sum("pivot_drive" in c for c in chains)
+    extras = []
+    if n_bridges:
+        extras.append(f"{n_bridges} bridge{'s' if n_bridges != 1 else ''}")
+    if n_driven:
+        extras.append(f"{n_driven} driven")
+    extras_str = f" ({', '.join(extras)})" if extras else ""
+    unit = "masses" if scene == "ring" else "nodes" if scene == "mesh" else "chains"
+    if len(chains) == 1:
+        unit = "mass" if unit == "masses" else unit[:-1]
+    kappas = [s["kappa"] for s in springs]
+    stiffness = (f"[{', '.join(f'{k:.0f}' for k in kappas)}]" if scene == "pendulum"
+                 else f"{min(kappas):.1f}..{max(kappas):.1f}")
+    plane = "Horizontal plane (g=0)\n" if scene == "ring" else ""
+    return (f"{SCENE_NAMES[scene]}\n"
+            f"{len(chains)} {unit}{extras_str}, "
+            f"{len(springs)} spring{'s' if len(springs) != 1 else ''}\n"
+            f"{plane}d={params['d']:.4g}, κ={stiffness}\n"
+            f"scene={scene}, seed={seed}")
 
 
 def _natural_freq(L: float, g: float = 9.8) -> float:
@@ -451,6 +511,10 @@ def parse_args(argv=None) -> argparse.Namespace:
     p.add_argument("-N", "--channel", default=os.environ.get("TG_CHANNEL"),
                    help="Telegram channel name (e.g. @my_channel)")
     p.add_argument("--seed", type=int, default=None, help="RNG seed")
+    p.add_argument("--scene", choices=("random", *SCENE_WEIGHTS), default="random",
+                   help="Scene family (default: 50%% classic, the rest split equally)")
+    p.add_argument("--no-post", action="store_true",
+                   help="Render locally without posting, even when Telegram credentials are set")
 
     p.add_argument("--max-attempts", type=int, default=20,
                    help="How many simulations to try (size-filtered configs do not count)")
@@ -507,7 +571,7 @@ def parse_args(argv=None) -> argparse.Namespace:
         p.error("--n-frames must be at least 2")
     if args.max_links < 0 or args.attempt_timeout < 0:
         p.error("--max-links and --attempt-timeout must be non-negative")
-    if bool(args.token) != bool(args.channel):
+    if not args.no_post and bool(args.token) != bool(args.channel):
         p.error("--token and --channel (or TG_TOKEN and TG_CHANNEL) must be set together")
     return args
 
@@ -529,6 +593,11 @@ def main(argv=None) -> int:
     else:
         seed_used = args.seed
     log.info("RNG seed: %d", seed_used)
+    # Separate the family draw so --scene TYPE --seed N reproduces the
+    # same parameters as a random run, including historical classic seeds.
+    scene_rng = np.random.default_rng(np.random.SeedSequence(seed_used).spawn(1)[0])
+    scene = select_scene(scene_rng, args.scene)
+    log.info("Scene: %s", scene)
 
     chosen: Optional[dict] = None
     chosen_params: Optional[dict] = None
@@ -537,8 +606,8 @@ def main(argv=None) -> int:
     skipped = 0
     # Sampling is cheap, but an impossible --max-links must still terminate.
     for sample in range(1, 100 * args.max_attempts + 1):
-        params = sample_parameters(
-            rng,
+        params = sample_scene(
+            rng, scene,
             star_topology=ENABLE_STAR_TOPOLOGY and not args.no_star,
             contrast_geometry=ENABLE_CONTRAST_GEOMETRY and not args.no_contrast,
             driven_resonance=ENABLE_DRIVEN_RESONANCE and not args.no_resonance,
@@ -576,6 +645,7 @@ def main(argv=None) -> int:
                     springs=params["springs"],
                     connections=params["connections"],
                     d=params["d"],
+                    g=params.get("g", 9.8),
                     t_max=args.t_max,
                     n_frames=args.n_frames,
                     rtol=args.rtol,
@@ -617,10 +687,11 @@ def main(argv=None) -> int:
     fig, _anim, actual_path = animate_network(
         chosen, save_path=out_path,
         fps=args.fps, dpi=args.dpi, figsize=args.figsize,
-        trails=ENABLE_TRAILS and not args.no_trails,
+        trails=ENABLE_TRAILS and not args.no_trails and scene not in ("ring", "mesh"),
         energy_color=ENABLE_ENERGY_COLOR and not args.no_energy_color,
         legend=ENABLE_LEGEND and not args.no_legend,
         show_date=ENABLE_CREATION_DATE and not args.no_date,
+        title=scene_title(scene, chosen_params),
     )
     if actual_path != out_path:
         log.warning("Wrote %s instead of %s (ffmpeg unavailable?)",
@@ -630,29 +701,9 @@ def main(argv=None) -> int:
     import matplotlib.pyplot as plt
     plt.close(fig)
 
-    if args.token and args.channel:
-        n_springs = len(chosen_params["springs"])
-        n_chains = len(chosen_params["chains"])
-        n_bridges = sum(
-            1 for c in chosen_params["chains"]
-            if "pivot" not in c and "pivot_drive" not in c
-        )
-        n_driven = sum(1 for c in chosen_params["chains"] if "pivot_drive" in c)
-        kappas = [s["kappa"] for s in chosen_params["springs"]]
-        extras = []
-        if n_bridges:
-            extras.append(f"{n_bridges} bridge{'s' if n_bridges != 1 else ''}")
-        if n_driven:
-            extras.append(f"{n_driven} driven")
-        extras_str = f" ({', '.join(extras)})" if extras else ""
-        caption = (
-            f"Chain pendulum network\n"
-            f"{n_chains} chain{'s' if n_chains != 1 else ''}{extras_str}, "
-            f"{n_springs} spring{'s' if n_springs != 1 else ''}\n"
-            f"d={chosen_params['d']:g}, "
-            f"κ=[{', '.join(f'{k:.0f}' for k in kappas)}]\n"
-            f"seed={seed_used}"
-        )
+    caption = build_caption(scene, chosen_params, seed_used)
+    log.info("Post caption:\n%s", caption)
+    if args.token and args.channel and not args.no_post:
         log.info("Posting to Telegram channel %s", args.channel)
         try:
             post_to_telegram(args.token, args.channel, out_path, caption)
@@ -661,7 +712,7 @@ def main(argv=None) -> int:
             log.error("Telegram post failed: %s", exc)
             return 2
     else:
-        log.info("No --token / --channel given — skipping Telegram post.")
+        log.info("Local-only run (--no-post or no credentials); skipping Telegram post.")
 
     return 0
 

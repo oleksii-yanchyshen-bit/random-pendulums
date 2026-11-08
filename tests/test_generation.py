@@ -1,8 +1,11 @@
 import contextlib
 import io
+import json
 import os
 import unittest
 from unittest.mock import patch
+
+import numpy as np
 
 import generate_pendulum_simulation as gen
 
@@ -23,7 +26,7 @@ class GenerationTests(unittest.TestCase):
         with patch.object(gen, "sample_parameters", side_effect=samples) as sample, \
              patch.object(gen, "simulate_network", side_effect=outcomes) as simulate, \
              patch.object(gen, "animate_network", return_value=(None, None, "test.mp4")) as render:
-            code = gen.main(["--seed", "0", "-o", "test.mp4", *args])
+            code = gen.main(["--seed", "0", "--scene", "pendulum", "-o", "test.mp4", *args])
         return code, sample, simulate, render
 
     def test_size_rejections_do_not_spend_simulation_attempts(self):
@@ -83,6 +86,67 @@ class GenerationTests(unittest.TestCase):
             self.assertEqual((args.token, args.channel), ("env-token", "@env"))
             args = gen.parse_args(["-T", "cli-token", "-N", "@cli"])
             self.assertEqual((args.token, args.channel), ("cli-token", "@cli"))
+
+    def test_random_is_default_and_selection_matches_weights(self):
+        self.assertEqual(gen.parse_args([]).scene, "random")
+        rng = np.random.default_rng(73)
+        selected = [gen.select_scene(rng) for _ in range(6000)]
+        for scene, weight in gen.SCENE_WEIGHTS.items():
+            self.assertAlmostEqual(selected.count(scene) / len(selected), weight, delta=0.025)
+
+    def test_family_does_not_change_after_failed_attempt(self):
+        params = gen.sample_scene(np.random.default_rng(4), "ring")
+        with patch.object(gen, "select_scene", return_value="ring") as select, \
+             patch.object(gen, "sample_scene", return_value=params) as sample, \
+             patch.object(gen, "simulate_network", side_effect=[gen._SimTimeout(), {}]), \
+             patch.object(gen, "animate_network", return_value=(None, None, "test.mp4")):
+            self.assertEqual(gen.main(["--seed", "4", "-o", "test.mp4"]), 0)
+        select.assert_called_once()
+        self.assertEqual(sample.call_count, 2)
+        self.assertTrue(all(call.args[1] == "ring" for call in sample.call_args_list))
+
+    def test_elastic_gravity_title_and_local_only_mode(self):
+        with patch.dict(os.environ, {"TG_TOKEN": "test-token", "TG_CHANNEL": "@test"}):
+            for scene in gen.ELASTIC_SCENES:
+                with self.subTest(scene=scene), \
+                     patch.object(gen, "simulate_network", return_value={}) as simulate, \
+                     patch.object(gen, "animate_network", return_value=(None, None, "test.mp4")) as render, \
+                     patch.object(gen, "post_to_telegram") as post:
+                    code = gen.main(["--scene", scene, "--seed", "5", "--no-post", "-o", "test.mp4"])
+                    self.assertEqual(code, 0)
+                    post.assert_not_called()
+                    self.assertEqual(simulate.call_args.kwargs["g"], 0 if scene == "ring" else 9.8)
+                    self.assertIn(gen.SCENE_NAMES[scene], render.call_args.kwargs["title"])
+                    self.assertEqual(render.call_args.kwargs["trails"], scene == "pendulum_ring")
+        with patch.dict(os.environ, {"TG_TOKEN": "only-token", "TG_CHANNEL": ""}):
+            self.assertTrue(gen.parse_args(["--no-post"]).no_post)
+
+    def test_telegram_receives_matching_elastic_caption(self):
+        with patch.dict(os.environ, {"TG_TOKEN": "test-token", "TG_CHANNEL": "@test"}), \
+             patch.object(gen, "simulate_network", return_value={}), \
+             patch.object(gen, "animate_network", return_value=(None, None, "test.mp4")), \
+             patch.object(gen, "post_to_telegram") as post:
+            self.assertEqual(gen.main(["--scene", "mesh", "--seed", "5", "-o", "test.mp4"]), 0)
+        post.assert_called_once()
+        caption = post.call_args.args[3]
+        self.assertIn("Suspended elastic mesh", caption)
+        self.assertIn("nodes (1 driven)", caption)
+        self.assertIn("scene=mesh, seed=5", caption)
+        self.assertLess(len(caption), 1024)
+
+    def test_random_and_explicit_scene_reproduce_identical_parameters(self):
+        def signature(value):
+            return json.dumps(value, sort_keys=True, default=lambda v: v.tolist())
+
+        for scene in gen.SCENE_WEIGHTS:
+            params = []
+            with self.subTest(scene=scene), \
+                 patch.object(gen, "select_scene", return_value=scene), \
+                 patch.object(gen, "simulate_network", side_effect=lambda **kw: params.append(kw) or {}), \
+                 patch.object(gen, "animate_network", return_value=(None, None, "test.mp4")):
+                for requested in ("random", scene):
+                    self.assertEqual(gen.main(["--scene", requested, "--seed", "8", "-o", "test.mp4"]), 0)
+                self.assertEqual(signature(params[0]), signature(params[1]))
 
 
 if __name__ == "__main__":

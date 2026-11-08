@@ -7,10 +7,10 @@ generalizes pendulum_system in two directions:
 1.  Multiple springs (M ≥ 1), each tying together ≥ 2 chain joints with
     pairwise potential
 
-        U_spring = (κ/2) Σ_{i<j ∈ spring}  |r_i − r_j|²
+        U_spring = (κ/2) Σ_{i<j ∈ spring} (|r_i − r_j| - L0)²
 
-    so each chain attached to a spring is pulled toward the centroid of
-    the other chains attached to it.
+    with rest length L0 = 0 by default (the original centroid coupling).
+    Positive rest lengths support elastic rings and meshes.
 
 2.  A chain may itself be a "bridge" between two springs.  In that case
     its pivot is no longer a fixed point in space — it becomes a
@@ -26,8 +26,9 @@ Joint indexing convention:
                    k links from the pivot
     joint = N   →  the chain's tip (end)
 
-Internally, a chain is "free-pivot" iff it has any connection at
-joint 0.  The state vector for such a chain is (x_p, y_p, α₁, …, α_N);
+By default, a chain is "free-pivot" if it has a connection at joint 0;
+an explicit free_pivot flag overrides this for anchored mesh nodes.
+The state vector for a free chain is (x_p, y_p, α₁, …, α_N);
 otherwise just (α₁, …, α_N).  At every step we build the appropriate
 extended (2 + N) × (2 + N) mass matrix per chain, including the
 cross-coupling terms between pivot motion and angles, and solve it.
@@ -91,6 +92,44 @@ def _link_positions(angles: np.ndarray, l: float, pivots: np.ndarray):
     x = np.vstack([pivots[0:1], x])
     y = np.vstack([pivots[1:2], y])
     return x, y
+
+
+def _spring_forces(points: np.ndarray, kappa: float, rest_length: float):
+    """Equal-and-opposite pair forces, with a smooth norm at coincidence.
+
+    For L0 > 0 the potential uses sqrt(distance**2 + epsilon**2),
+    epsilon = 1e-9 * L0. This removes the undefined direction at zero
+    separation while changing ordinary spring lengths below roundoff.
+    """
+    if rest_length == 0:
+        return -kappa * (len(points) * points - points.sum(axis=0))
+    delta = points[:, None, :] - points[None, :, :]
+    distance = np.sqrt(np.sum(delta * delta, axis=2) + (1e-9 * rest_length) ** 2)
+    scale = -kappa * (1.0 - rest_length / distance)
+    return np.sum(scale[:, :, None] * delta, axis=1)
+
+
+def _spring_curve(start, end, coils=7, width=0.08):
+    """A drawn coil; only its endpoints enter the physical model."""
+    delta = end - start
+    length = float(np.linalg.norm(delta))
+    if length < 1e-12:
+        return np.stack([start, end])
+    along = np.linspace(0.0, 1.0, 4 * coils + 1)
+    taper = np.minimum(1.0, np.minimum(along, 1.0 - along) / 0.12)
+    side = np.sin(2 * np.pi * coils * along) * taper * min(width, length * 0.12)
+    normal = np.array([-delta[1], delta[0]]) / length
+    return start + along[:, None] * delta + side[:, None] * normal
+
+
+def _initial_vector(value, size, name):
+    try:
+        result = np.broadcast_to(np.asarray(value, dtype=float), (size,)).copy()
+    except ValueError as exc:
+        raise ValueError(f"{name} must be a scalar or have shape ({size},)") from exc
+    if not np.isfinite(result).all():
+        raise ValueError(f"{name} must be finite")
+    return result
 
 
 def _find_ffmpeg():
@@ -165,7 +204,7 @@ def simulate_network(
     Parameters
     ----------
     chains : list of dicts.  Each dict has:
-        ``N``        — number of links
+        ``N``        — number of links; 0 represents a point at the pivot
         ``pivot``    — (x, y) pivot location.  Required if no connection
                        at joint 0 and no ``pivot_drive``.
         ``pivot_drive`` — optional dict for a *driven* (time-dependent)
@@ -192,11 +231,22 @@ def simulate_network(
                        (a point-mass chain has no inertia at the pivot
                        itself, so the linearized system loses rank).
                        Default 0.25, matching default link mass.
+        ``free_pivot`` — optional bool overriding inference from joint 0.
+                       False allows fixed/driven nodes in a spring mesh.
+                       An explicit ``pivot`` sets a free pivot's initial
+                       position, otherwise the first joint-0 anchor is used.
+        ``alpha0``   — optional scalar or N angles; with this supplied,
+                       auto-stretching to a spring anchor is disabled and
+                       ``l`` defaults to 0.5. Use for nonzero-rest springs.
+        ``omega0``   — optional scalar or N initial angular velocities.
+        ``pivot_velocity0`` — optional (vx, vy), for free pivots only.
 
     springs : list of dicts.  Each has:
-        ``anchor``  — (x, y).  At t = 0, every joint connected to this
-                      spring sits at this point.
-        ``kappa``   — stiffness
+        ``anchor``  — (x, y) used for legacy automatic initial geometry.
+                      Not needed when connected chains specify geometry.
+        ``kappa``   — finite, non-negative stiffness
+        ``rest_length`` — non-negative pairwise rest length, default 0.
+                      A spring with more than two joints couples every pair.
 
     connections : iterable of dicts.  Each:
         ``chain``   — index into ``chains``
@@ -207,8 +257,8 @@ def simulate_network(
     -------
     dict with keys
         t, angles (list of (N, T) per chain), pivots (list of (2, T) per
-        chain — constant for fixed-pivot chains), chains, springs,
-        connections.
+        chain — constant for fixed-pivot chains), angular_velocities,
+        pivot_velocities, chains, springs, connections, solver_stats.
     """
     if not chains:
         raise ValueError("Need at least one chain.")
@@ -217,6 +267,14 @@ def simulate_network(
 
     connections = [dict(c) for c in connections]
     K = len(chains)
+    for i, spring in enumerate(springs):
+        for key, value in (("kappa", spring["kappa"]),
+                           ("rest_length", spring.get("rest_length", 0.0))):
+            if not np.isfinite(value) or value < 0:
+                raise ValueError(f"spring {i}: {key} must be finite and non-negative")
+    connection_keys = [(c["chain"], c["joint"], c["spring"]) for c in connections]
+    if len(set(connection_keys)) != len(connection_keys):
+        raise ValueError("Duplicate chain/joint/spring connection")
 
     # Per-chain incoming connections, and free-pivot flag.
     chain_conns: list[list[dict]] = [[] for _ in range(K)]
@@ -226,19 +284,24 @@ def simulate_network(
             raise ValueError(f"connection has chain={ci}, out of range")
         chain_conns[ci].append(c)
     free_pivot = [
-        any(c["joint"] == 0 for c in cc) for cc in chain_conns
+        ch.get("free_pivot", any(c["joint"] == 0 for c in cc))
+        for ch, cc in zip(chains, chain_conns)
     ]
 
     # Build chain_data: geometry, mass matrices, initial conditions.
     chain_data = []
     for i, ch in enumerate(chains):
         N = int(ch["N"])
+        if N < 0 or N != ch["N"]:
+            raise ValueError(f"chain {i}: N must be a non-negative integer")
         masses = ch.get("masses", None)
         if masses is None:
             masses = np.full(N, 0.25)
         masses = np.asarray(masses, dtype=float)
         if masses.shape != (N,):
             raise ValueError(f"chain {i}: masses must have shape ({N},)")
+        if not np.isfinite(masses).all() or np.any(masses <= 0):
+            raise ValueError(f"chain {i}: masses must be finite and positive")
 
         my_conns = chain_conns[i]
         for c in my_conns:
@@ -252,15 +315,19 @@ def simulate_network(
         has_drive = "pivot_drive" in ch
         if free_pivot[i] and has_drive:
             raise ValueError(
-                f"chain {i}: cannot have both joint=0 connection and pivot_drive"
+                    f"chain {i}: a free pivot cannot also have pivot_drive; "
+                    "set free_pivot=False for a prescribed moving support"
             )
 
         driver = (None, None, None)
         if free_pivot[i]:
-            pivot_conn = next(c for c in my_conns if c["joint"] == 0)
-            pivot_init = np.asarray(
-                springs[pivot_conn["spring"]]["anchor"], dtype=float
-            )
+            if "pivot" in ch:
+                pivot_init = np.asarray(ch["pivot"], dtype=float)
+            else:
+                pivot_conn = next((c for c in my_conns if c["joint"] == 0), None)
+                if pivot_conn is None:
+                    raise ValueError(f"chain {i}: a free pivot needs an initial position")
+                pivot_init = np.asarray(springs[pivot_conn["spring"]]["anchor"], dtype=float)
         elif has_drive:
             driver = _make_driver(ch["pivot_drive"])
             pivot_init = driver[0](0.0)
@@ -271,11 +338,16 @@ def simulate_network(
                     "have a connection at joint 0"
                 )
             pivot_init = np.asarray(ch["pivot"], dtype=float)
+        if pivot_init.shape != (2,) or not np.isfinite(pivot_init).all():
+            raise ValueError(f"chain {i}: pivot must be a finite pair")
 
         # Initial link length & angles.  If the chain has a secondary
         # connection (joint > 0) we stretch toward that spring's anchor.
         secondary = [c for c in my_conns if c["joint"] > 0]
-        if secondary:
+        if "alpha0" in ch:
+            l = ch.get("l", 0.5)
+            alpha_init = _initial_vector(ch["alpha0"], N, f"chain {i}: alpha0")
+        elif secondary:
             sc = secondary[0]
             target = np.asarray(springs[sc["spring"]]["anchor"], dtype=float)
             l_geom, alpha_geom = _reach_config(pivot_init, target, sc["joint"])
@@ -287,21 +359,31 @@ def simulate_network(
             l = ch.get("l", 0.5)
             alpha_init = np.zeros(N)
 
+        if not np.isfinite(l) or l <= 0:
+            raise ValueError(f"chain {i}: l must be finite and positive")
+        omega_init = _initial_vector(ch.get("omega0", 0.0), N, f"chain {i}: omega0")
+        pivot_velocity_init = _initial_vector(ch.get("pivot_velocity0", (0, 0)), 2,
+                                             f"chain {i}: pivot_velocity0")
+
         M_hat, M_tilde = _chain_matrices(N, masses)
         # Pivot mass: small inertia attached at the pivot itself, which
         # makes the mass matrix non-singular for free-pivot chains.
         # For fixed-pivot chains it has no effect.
         pivot_mass = float(ch.get("pivot_mass", 0.25 if free_pivot[i] else 0.0))
+        if free_pivot[i] and (not np.isfinite(pivot_mass) or pivot_mass <= 0):
+            raise ValueError(f"chain {i}: free pivot_mass must be finite and positive")
         chain_data.append({
             "N": N, "l": float(l), "masses": masses,
             "M_hat": M_hat, "M_tilde": M_tilde,
             "M_total": float(masses.sum()),
             "pivot_mass": pivot_mass,
             "pivot_init": pivot_init, "alpha_init": alpha_init,
+            "omega_init": omega_init, "pivot_velocity_init": pivot_velocity_init,
             "free_pivot": free_pivot[i],
             "driven": has_drive,
             "driver": driver,        # (pos_fn, vel_fn, acc_fn) or (None,)*3
             "connections": my_conns,
+            "joint_indices": sorted({c["joint"] for c in my_conns}),
         })
 
     # State layout — per chain, q-block has size N (fixed pivot) or N + 2.
@@ -310,6 +392,8 @@ def simulate_network(
     for s in block_sizes:
         offsets.append(offsets[-1] + s)
     total_dof = offsets[-1]   # # of generalized coords (and same for velocities)
+    if total_dof == 0:
+        raise ValueError("Need at least one dynamic degree of freedom")
 
     # Group connections by spring for fast iteration.
     springs_conns = [[] for _ in springs]
@@ -367,11 +451,10 @@ def simulate_network(
             if len(sc) < 2:
                 continue
             kappa = float(springs[s_idx]["kappa"])
-            r_sum = sum(attach_pos[(c["chain"], c["joint"])] for c in sc)
-            n = len(sc)
-            for c in sc:
-                key = (c["chain"], c["joint"])
-                F = -kappa * (n * attach_pos[key] - r_sum)
+            rest_length = float(springs[s_idx].get("rest_length", 0.0))
+            keys = [(c["chain"], c["joint"]) for c in sc]
+            points = np.array([attach_pos[key] for key in keys])
+            for key, F in zip(keys, _spring_forces(points, kappa, rest_length)):
                 forces[key] = forces.get(key, np.zeros(2)) + F
 
         # Per-chain dynamics.
@@ -395,8 +478,9 @@ def simulate_network(
             # Spring contributions on each angle.
             # F_{i,j} acts at joint j, contributing to α_k iff k < j.
             # ∂r_j/∂α_k = l (cos α_k, sin α_k).
-            for c in cd["connections"]:
-                j = c["joint"]
+            # A joint may belong to several springs; forces already contain
+            # their sum and must be applied exactly once to the coordinates.
+            for j in cd["joint_indices"]:
                 key = (i, j)
                 if key not in forces or j == 0:
                     continue
@@ -438,7 +522,7 @@ def simulate_network(
                       - M_eff * g - d * pivot_vel[1]
                 # Translating the pivot translates EVERY attached joint.
                 # Tip/interior spring forces therefore act on it as well.
-                for j in {c["joint"] for c in cd["connections"]}:
+                for j in cd["joint_indices"]:
                     F = forces.get((i, j))
                     if F is not None:
                         b_x += F[0]
@@ -467,9 +551,11 @@ def simulate_network(
         if cd["free_pivot"]:
             state0[offsets[i]:offsets[i] + 2] = cd["pivot_init"]
             state0[offsets[i] + 2:offsets[i + 1]] = cd["alpha_init"]
+            state0[total_dof + offsets[i]:total_dof + offsets[i] + 2] = cd["pivot_velocity_init"]
+            state0[total_dof + offsets[i] + 2:total_dof + offsets[i + 1]] = cd["omega_init"]
         else:
             state0[offsets[i]:offsets[i + 1]] = cd["alpha_init"]
-        # velocities all zero (already)
+            state0[total_dof + offsets[i]:total_dof + offsets[i + 1]] = cd["omega_init"]
 
     t_eval = np.linspace(0.0, t_max, n_frames)
     # Small per-chain solves are slower when BLAS starts many worker threads.
@@ -492,18 +578,26 @@ def simulate_network(
     # Unpack into per-chain (N, T) angle arrays and (2, T) pivot arrays.
     angles_list = []
     pivots_list = []
+    angular_velocities = []
+    pivot_velocities = []
     T = sol.y.shape[1]
     for i, cd in enumerate(chain_data):
         if cd["free_pivot"]:
             pivots = sol.y[offsets[i]:offsets[i] + 2, :]
             ang = sol.y[offsets[i] + 2:offsets[i + 1], :]
+            angular_velocities.append(sol.y[total_dof + offsets[i] + 2:total_dof + offsets[i + 1]])
+            pivot_velocities.append(sol.y[total_dof + offsets[i]:total_dof + offsets[i] + 2])
         elif cd["driven"]:
             pos_fn = cd["driver"][0]
             pivots = np.stack([pos_fn(tt) for tt in sol.t], axis=1)
             ang = sol.y[offsets[i]:offsets[i + 1], :]
+            angular_velocities.append(sol.y[total_dof + offsets[i]:total_dof + offsets[i + 1]])
+            pivot_velocities.append(np.stack([cd["driver"][1](tt) for tt in sol.t], axis=1))
         else:
             pivots = np.tile(cd["pivot_init"][:, None], (1, T))
             ang = sol.y[offsets[i]:offsets[i + 1], :]
+            angular_velocities.append(sol.y[total_dof + offsets[i]:total_dof + offsets[i + 1]])
+            pivot_velocities.append(np.zeros_like(pivots))
         angles_list.append(ang)
         pivots_list.append(pivots)
 
@@ -511,6 +605,8 @@ def simulate_network(
         "t": sol.t,
         "angles": angles_list,
         "pivots": pivots_list,
+        "angular_velocities": angular_velocities,
+        "pivot_velocities": pivot_velocities,
         "chains": chain_data,
         "springs": springs,
         "connections": connections,
@@ -531,14 +627,15 @@ def animate_network(result, save_path: str | None = None,
                     trails: bool = True, energy_color: bool = True,
                     trail_len: int = 60,
                     legend: bool = True, show_date: bool = True,
-                    created: str | None = None):
+                    created: str | None = None, title: str | None = None,
+                    spring_width_by_stiffness: bool = False):
     """Animate the result of ``simulate_network``.
 
     ``legend`` draws a key explaining the on-screen elements (only the
     ones actually present in the scene).  ``show_date`` stamps the
     creation date in the corner (``created`` overrides it, ISO format).
 
-    Two optional visual features (both on by default, both removable):
+    Optional visual features:
 
     ``energy_color`` : colour each link by its kinetic energy — links
         brighten where they move fast, so you can watch energy flow
@@ -546,6 +643,8 @@ def animate_network(result, save_path: str | None = None,
         per-chain colours.
     ``trails`` : draw fading "phosphor" trails behind each chain's tip,
         of length ``trail_len`` frames.  Set ``False`` to disable.
+    ``spring_width_by_stiffness`` : make stiffer finite-rest springs
+        thicker, while colour continues to indicate strain.
     """
     chain_data = result["chains"]
     angles_list = result["angles"]
@@ -553,6 +652,8 @@ def animate_network(result, save_path: str | None = None,
     springs = result["springs"]
     connections = result["connections"]
     K = len(chain_data)
+    has_links = any(cd["N"] > 0 for cd in chain_data)
+    energy_color = energy_color and has_links
 
     # Pre-compute (x, y) of every link for every chain.
     positions = []  # list of (x, y) arrays of shape (N+1, T)
@@ -605,9 +706,9 @@ def animate_network(result, save_path: str | None = None,
                     for s in range(len(springs))]
     n_active_springs = sum(1 for sc in spring_chain if len(sc) >= 2)
 
-    title = (f"Chain pendulum network\n"
-             f"{K} chains, {n_active_springs} "
-             f"spring{'s' if n_active_springs != 1 else ''}")
+    title = title or (f"{'Chain pendulum' if has_links else 'Elastic spring'} network\n"
+                      f"{K} {'chains' if has_links else 'nodes'}, {n_active_springs} "
+                      f"spring{'s' if n_active_springs != 1 else ''}")
     ax.set_title(title, fontsize=22)
 
     # Static markers: only truly-fixed pivots (free and driven pivots move).
@@ -641,17 +742,30 @@ def animate_network(result, save_path: str | None = None,
             trail_lcs.append(tlc)
     # ====================================================================== #
 
-    # Spring segments: for each spring with ≥ 2 connections, one dashed
-    # segment per attached joint going to the spring's centroid.
+    # Zero-rest hubs retain their original centroid display. Finite-rest
+    # springs are actual pairwise edges, coloured by extension/compression.
     spring_segments = []
+    spring_pairs = []
+    elastic_colour = mcolors.LinearSegmentedColormap.from_list(
+        "spring_strain", ["#2878b5", "#87909a", "#dc5a39"])
+    elastic_k = [springs[i]["kappa"] for i, sc in enumerate(spring_chain)
+                 if len(sc) >= 2 and springs[i].get("rest_length", 0) > 0]
+    k_min, k_max = (min(elastic_k), max(elastic_k)) if elastic_k else (0, 0)
+    variable_width = spring_width_by_stiffness and k_max > k_min
     for s_idx, sc in enumerate(spring_chain):
         per = []
+        pairs = []
         if len(sc) >= 2:
-            for _ in sc:
-                (seg,) = ax.plot([], [], "--", color="gray",
-                                 lw=1.8, alpha=0.65)
+            finite_rest = springs[s_idx].get("rest_length", 0) > 0
+            width = (0.8 + 2.2 * (springs[s_idx]["kappa"] - k_min) / (k_max - k_min)
+                     if finite_rest and variable_width else 1.8)
+            pairs = [(i, j) for i in range(len(sc)) for j in range(i + 1, len(sc))]
+            for _ in (pairs if finite_rest else sc):
+                (seg,) = ax.plot([], [], "-" if finite_rest else "--", color="gray",
+                                 lw=width, alpha=0.9 if finite_rest else 0.65)
                 per.append(seg)
         spring_segments.append(per)
+        spring_pairs.append(pairs)
 
     tips = ax.scatter([], [], s=140, color="crimson", zorder=5)
     attach_dots = ax.scatter([], [], s=110, color="orange",
@@ -733,10 +847,19 @@ def animate_network(result, save_path: str | None = None,
                 x, y = positions[ci]
                 joint_pts.append(np.array([x[j, frame], y[j, frame]]))
             joint_pts = np.array(joint_pts)
-            centroid = joint_pts.mean(axis=0)
-            centroid_pts.append(centroid)
-            for seg, jp in zip(spring_segments[s_idx], joint_pts):
-                seg.set_data([jp[0], centroid[0]], [jp[1], centroid[1]])
+            rest_length = springs[s_idx].get("rest_length", 0.0)
+            if rest_length > 0:
+                for seg, (a, b) in zip(spring_segments[s_idx], spring_pairs[s_idx]):
+                    start, end = joint_pts[a], joint_pts[b]
+                    curve = _spring_curve(start, end, width=0.04 * rest_length)
+                    strain = np.linalg.norm(end - start) / rest_length - 1.0
+                    seg.set_data(curve[:, 0], curve[:, 1])
+                    seg.set_color(elastic_colour(float(np.clip(0.5 + strain, 0, 1))))
+            else:
+                centroid = joint_pts.mean(axis=0)
+                centroid_pts.append(centroid)
+                for seg, jp in zip(spring_segments[s_idx], joint_pts):
+                    seg.set_data([jp[0], centroid[0]], [jp[1], centroid[1]])
 
         # Tips, attachment markers, moving-pivot markers.
         tip_pts = []
@@ -745,8 +868,9 @@ def animate_network(result, save_path: str | None = None,
         driven_piv_pts = []
         for i, (x, y) in enumerate(positions):
             cd = chain_data[i]
-            tip_pts.append([x[-1, frame], y[-1, frame]])
-            if cd["free_pivot"]:
+            if cd["N"] > 0 or cd["free_pivot"]:
+                tip_pts.append([x[-1, frame], y[-1, frame]])
+            if cd["free_pivot"] and cd["N"] > 0:
                 free_piv_pts.append([x[0, frame], y[0, frame]])
             elif cd["driven"]:
                 driven_piv_pts.append([x[0, frame], y[0, frame]])
@@ -756,7 +880,7 @@ def animate_network(result, save_path: str | None = None,
                     continue   # already shown via tip / pivot marker
                 attach_pts.append([x[j, frame], y[j, frame]])
 
-        tips.set_offsets(np.array(tip_pts))
+        tips.set_offsets(np.array(tip_pts) if tip_pts else np.empty((0, 2)))
         attach_dots.set_offsets(np.array(attach_pts) if attach_pts
                                 else np.empty((0, 2)))
         free_pivot_dots.set_offsets(np.array(free_piv_pts) if free_piv_pts
@@ -808,19 +932,36 @@ def animate_network(result, save_path: str | None = None,
         any_fixed = any((not cd["free_pivot"]) and (not cd["driven"])
                         for cd in chain_data)
         any_driven = any(cd["driven"] for cd in chain_data)
-        any_free = any(cd["free_pivot"] for cd in chain_data)
+        any_free = any(cd["free_pivot"] and cd["N"] > 0 for cd in chain_data)
         any_attach = any(0 < c["joint"] < chain_data[c["chain"]]["N"]
                          for c in connections)
-        handles = [
+        handles = ([
             Line2D([0], [0], color="royalblue", lw=2.5,
                    label=("chain (brighter = faster)" if energy_color
                           else "chain")),
-        ]
-        if n_active_springs:
+        ] if has_links else [])
+        has_zero_rest = any(len(sc) >= 2 and springs[i].get("rest_length", 0) == 0
+                            for i, sc in enumerate(spring_chain))
+        has_finite_rest = any(len(sc) >= 2 and springs[i].get("rest_length", 0) > 0
+                              for i, sc in enumerate(spring_chain))
+        if has_zero_rest:
             handles.append(Line2D([0], [0], color="gray", lw=1.8, ls="--",
                                   label="spring"))
+        if has_finite_rest:
+            handles.extend([
+                Line2D([0], [0], color="#dc5a39", lw=1.8, label="stretched spring"),
+                Line2D([0], [0], color="#2878b5", lw=1.8, label="compressed spring"),
+            ])
+        if variable_width:
+            handles.extend([
+                Line2D([0], [0], color="gray", lw=0.8, label="softer spring"),
+                Line2D([0], [0], color="gray", lw=3.0, label="stiffer spring"),
+            ])
+        has_point_masses = any(cd["N"] == 0 and cd["free_pivot"] for cd in chain_data)
+        mass_label = ("mass / chain tip" if has_links and has_point_masses
+                      else "chain tip" if has_links else "mass")
         handles.append(Line2D([0], [0], color="crimson", marker="o",
-                              ls="none", ms=9, label="chain tip"))
+                              ls="none", ms=9, label=mass_label))
         if any_bobs:
             handles.append(Line2D([0], [0], color="crimson", marker="o",
                                   ls="none", ms=9, label="heavy bob"))
@@ -837,7 +978,7 @@ def animate_network(result, save_path: str | None = None,
         if any_free:
             handles.append(Line2D([0], [0], color="black", marker="o",
                                   ls="none", ms=10, label="free pivot"))
-        if n_active_springs:
+        if has_zero_rest:
             handles.append(Line2D([0], [0], color="dimgray", marker="x",
                                   ls="none", ms=8, mew=2,
                                   label="spring centre"))

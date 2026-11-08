@@ -1,12 +1,20 @@
 # Random pendulums
 
-A bot that posts a random chain-pendulum animation to
+A bot that posts a random pendulum or elastic-network animation to
 [@Rndom_pendulums](https://t.me/Rndom_pendulums) every day.
 Inspired by [robolamp/3_body_problem_bot](https://github.com/robolamp/3_body_problem_bot).
 
-Each post is a different setup: 1–3 springs, 2–5 chain pendulums per
-spring, sometimes "bridge" chains between springs, sometimes pivots
-that wiggle on their own. Everything is sampled fresh per post.
+Each post randomly selects one scene family:
+
+- 50% classic chain pendulums, including hubs, bridges and moving pivots.
+- 16.7% elastic rings moving in a horizontal plane.
+- 16.7% suspended spring meshes with a moving support.
+- 16.7% rings of chain pendulums joined by elastic springs.
+
+Sizes, masses, stiffness, initial motion and drives are sampled fresh.
+The family is chosen once per run, including retries. Draws are independent,
+so consecutive posts can use the same family; these are long-run weights,
+not a fixed weekly schedule.
 
 ## Run locally
 
@@ -14,11 +22,26 @@ that wiggle on their own. Everything is sampled fresh per post.
 pip install -r requirements.txt
 brew install ffmpeg          # or: sudo apt-get install ffmpeg
 
-python generate_pendulum_simulation.py -V -o test.mp4
+python generate_pendulum_simulation.py --no-post -V -o test.mp4
 ```
 
-That writes `test.mp4`. Add `-T <token> -N @your_channel` to also post
-it to Telegram.
+That writes `test.mp4` and prints the matching post caption. Remove
+`--no-post` and add `-T <token> -N @your_channel` to post it to Telegram.
+`--no-post` always prevents posting, including when credentials are set
+in the environment.
+
+Use `--scene pendulum`, `ring`, `mesh` or `pendulum_ring` to choose a
+family explicitly; `--scene random` is the default. For example:
+
+```bash
+python generate_pendulum_simulation.py --scene mesh --seed 42 --no-post -o mesh.mp4
+```
+
+The same scene and seed reproduce the same configuration, whether the
+family was selected randomly or explicitly. Historical classic seeds
+remain reproducible with `--scene pendulum`. Elastic springs appear blue
+when compressed and orange when stretched. Mass-only scenes omit trails
+to keep the spring geometry legible.
 
 ## Deploy
 
@@ -39,8 +62,8 @@ That's it. Posts arrive once a day.
 ## Reliability and quality
 
 The default solver is DOP853 with adaptive error control. The video still
-uses 360 frames at 24 FPS, 2000 x 2000 pixels, and the same scene sampler,
-trails, colours and masses. Numerical tolerances remain `rtol=1e-7`,
+uses 360 frames at 24 FPS and 2000 x 2000 pixels. Classic scenes retain
+their sampler, trails, colours and masses. Numerical tolerances remain `rtol=1e-7`,
 `atol=1e-9` in the CLI. The daily job simulates 16 seconds of physical time
 and plays them in a 15-second video. `--method LSODA` (or `Radau`/`BDF`)
 is available for comparisons or custom stiff configurations.
@@ -68,4 +91,6 @@ MPLBACKEND=Agg python -m unittest discover -s tests -v
 
 - `generate_pendulum_simulation.py` — main script
 - `pendulum_system.py` — the simulator
+- `elastic_scenes.py` — shared elastic ring and mesh builders
+- `elastic_previews.py` — local previews of the original three elastic examples
 - `.github/workflows/daily.yml` — the daily cron job
