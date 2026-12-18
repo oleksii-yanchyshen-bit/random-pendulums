@@ -41,7 +41,8 @@ The same scene and seed reproduce the same configuration, whether the
 family was selected randomly or explicitly. Historical classic seeds
 remain reproducible with `--scene pendulum`. Elastic springs appear blue
 when compressed and orange when stretched. Mass-only scenes omit trails
-to keep the spring geometry legible.
+to keep the spring geometry legible. `--energy-color` shades chain links
+by kinetic energy (off by default).
 
 ## Deploy
 
@@ -93,4 +94,11 @@ MPLBACKEND=Agg python -m unittest discover -s tests -v
 - `pendulum_system.py` — the simulator
 - `elastic_scenes.py` — shared elastic ring and mesh builders
 - `elastic_previews.py` — local previews of the original three elastic examples
+- `pendulum_mesh_previews.py` — local previews of a mesh hung from two pendulums
+  (experimental, not posted)
+- `pendulum.py` — single-chain simulator, kept as the independent reference
+  for the regression tests
+- `coupled_pendulums.py` — original two-chain, one-spring demo (not used by the bot)
+- `tests/` — numerical, sampling, rendering and Telegram regression tests
 - `.github/workflows/daily.yml` — the daily cron job
+- `.github/workflows/tests.yml` — tests and a full-quality render on every push

@@ -2,7 +2,8 @@
 pendulum_system.py — Chain-pendulum network.
 
 A network of K chain pendulums coupled by M springs. The model
-generalizes pendulum_system in two directions:
+generalizes coupled_pendulums.py (two chains, one spring) in two
+directions:
 
 1.  Multiple springs (M ≥ 1), each tying together ≥ 2 chain joints with
     pairwise potential

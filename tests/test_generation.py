@@ -134,6 +134,33 @@ class GenerationTests(unittest.TestCase):
         self.assertIn("scene=mesh, seed=5", caption)
         self.assertLess(len(caption), 1024)
 
+    def test_uniform_elastic_stiffness_is_shown_once(self):
+        params = gen.sample_scene(np.random.default_rng(3), "pendulum_ring")
+        kappa = f"{params['springs'][0]['kappa']:.1f}"
+        caption = gen.build_caption("pendulum_ring", params, 3)
+        self.assertIn(f"κ={kappa}\n", caption)
+        self.assertNotIn("..", caption)
+        mesh = gen.build_caption("mesh", gen.sample_scene(np.random.default_rng(3), "mesh"), 3)
+        self.assertRegex(mesh, r"κ=\d+\.\d\.\.\d+\.\d\n")
+
+    def test_energy_colour_flag_reaches_renderer(self):
+        self.assertEqual(gen.parse_args([]).energy_color, gen.ENABLE_ENERGY_COLOR)
+        for flag, expected in (("--energy-color", True), ("--no-energy-color", False)):
+            with self.subTest(flag=flag), \
+                 patch.object(gen, "simulate_network", return_value={}), \
+                 patch.object(gen, "animate_network",
+                              return_value=(None, None, "test.mp4")) as render:
+                self.assertEqual(gen.main(["--scene", "pendulum", "--seed", "0",
+                                           "-o", "test.mp4", flag]), 0)
+                self.assertIs(render.call_args.kwargs["energy_color"], expected)
+
+    def test_help_describes_the_generator(self):
+        with contextlib.redirect_stdout(io.StringIO()) as out, \
+             self.assertRaises(SystemExit):
+            gen.parse_args(["--help"])
+        self.assertIn("Generate a chain-pendulum-network animation", out.getvalue())
+        self.assertIn("--energy-color", out.getvalue())
+
     def test_random_and_explicit_scene_reproduce_identical_parameters(self):
         def signature(value):
             return json.dumps(value, sort_keys=True, default=lambda v: v.tolist())

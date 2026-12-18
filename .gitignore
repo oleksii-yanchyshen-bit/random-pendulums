@@ -1,0 +1,10 @@
+# macOS Finder metadata
+.DS_Store
+
+# Python bytecode
+__pycache__/
+*.py[cod]
+
+# Rendered animations (generated locally and in CI)
+*.mp4
+*.gif

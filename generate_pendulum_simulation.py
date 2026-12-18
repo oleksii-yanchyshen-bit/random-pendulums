@@ -1,32 +1,32 @@
 #!/usr/bin/env python3
-# """
-# generate_pendulum_simulation.py
-# ================================
-# Generate a chain-pendulum-network animation with random initial
-# conditions and (optionally) post it to a Telegram channel.
+"""
+generate_pendulum_simulation.py
+================================
+Generate a chain-pendulum-network animation with random initial
+conditions and (optionally) post it to a Telegram channel.
 
-# Inspired by https://github.com/robolamp/3_body_problem_bot
+Inspired by https://github.com/robolamp/3_body_problem_bot
 
-# Random configurations span 1-3 springs with 2-4 chains attached to each.
-# When there are ≥ 2 springs, with some probability we also generate
-# "bridge" chains connecting two springs together — both ends of the
-# bridge are tied to springs, so its pivot is itself a free, dynamical
-# point in space.
+Random configurations span 1-3 springs with 2-5 chains attached to each,
+occasionally a 7-10-chain hub. When there are ≥ 2 springs, with some
+probability we also generate "bridge" chains connecting two springs
+together — both ends of the bridge are tied to springs, so its pivot is
+itself a free, dynamical point in space.
 
-# Half of daily runs use these classic networks; the rest are elastic
-# rings, suspended meshes, or rings of spring-coupled pendulums.
-# Without Telegram credentials, the script just writes an MP4 to disk.
-# ``--no-post`` always keeps the result local, even with credentials set.
+Half of daily runs use these classic networks; the rest are elastic
+rings, suspended meshes, or rings of spring-coupled pendulums.
+Without Telegram credentials, the script just writes an MP4 to disk.
+--no-post always keeps the result local, even with credentials set.
 
-# The first attempt that runs to completion is accepted, no quality
-# filtering — with very low damping the system rarely produces a boring
-# result, and visual judgment is subjective.
+The first attempt that runs to completion is accepted, no quality
+filtering — with very low damping the system rarely produces a boring
+result, and visual judgment is subjective.
 
-# Per-attempt timeout: extremely stiff springs (κ ≳ 10⁶) make the ODE
-# arbitrarily hard, with oscillation periods below μs scale.  We wrap
-# each attempt in a ``signal.alarm``-based timeout (Unix only) and just
-# move on if a sim takes too long.
-# """
+Per-attempt timeout: extremely stiff springs (κ ≳ 10⁶) make the ODE
+arbitrarily hard, with oscillation periods below μs scale.  We wrap
+each attempt in a signal.alarm-based timeout (Unix only) and just
+move on if a sim takes too long.
+"""
 from __future__ import annotations
 
 import argparse
@@ -115,8 +115,11 @@ def build_caption(scene: str, params: dict, seed: int) -> str:
     if len(chains) == 1:
         unit = "mass" if unit == "masses" else unit[:-1]
     kappas = [s["kappa"] for s in springs]
-    stiffness = (f"[{', '.join(f'{k:.0f}' for k in kappas)}]" if scene == "pendulum"
-                 else f"{min(kappas):.1f}..{max(kappas):.1f}")
+    if scene == "pendulum":
+        stiffness = f"[{', '.join(f'{k:.0f}' for k in kappas)}]"
+    else:
+        low, high = f"{min(kappas):.1f}", f"{max(kappas):.1f}"
+        stiffness = low if low == high else f"{low}..{high}"
     plane = "Horizontal plane (g=0)\n" if scene == "ring" else ""
     return (f"{SCENE_NAMES[scene]}\n"
             f"{len(chains)} {unit}{extras_str}, "
@@ -505,7 +508,8 @@ def post_to_telegram(token: str, channel: str, media_path: str,
 # --------------------------------------------------------------------------- #
 
 def parse_args(argv=None) -> argparse.Namespace:
-    p = argparse.ArgumentParser(description=__doc__)
+    p = argparse.ArgumentParser(description=__doc__,
+                                formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("-T", "--token", default=os.environ.get("TG_TOKEN"),
                    help="Telegram bot token (or TG_TOKEN environment variable)")
     p.add_argument("-N", "--channel", default=os.environ.get("TG_CHANNEL"),
@@ -543,7 +547,7 @@ def parse_args(argv=None) -> argparse.Namespace:
                    help="Output animation path (default: pendulum_<timestamp>.mp4)")
     p.add_argument("-V", "--verbose", action="store_true")
 
-    # --- feature switches (all features on by default) ------------------- #
+    # --- feature switches (defaults follow the ENABLE_* toggles) --------- #
     p.add_argument("--no-star", action="store_true",
                    help="Disable occasional 7–10 chain hub topologies")
     p.add_argument("--no-contrast", action="store_true",
@@ -556,8 +560,9 @@ def parse_args(argv=None) -> argparse.Namespace:
                    help="Disable multi-bob (double/triple/…) heavy-mass chains")
     p.add_argument("--no-trails", action="store_true",
                    help="Disable phosphor motion trails on chain tips")
-    p.add_argument("--no-energy-color", action="store_true",
-                   help="Disable kinetic-energy colour coding of links")
+    p.add_argument("--energy-color", action=argparse.BooleanOptionalAction,
+                   default=ENABLE_ENERGY_COLOR,
+                   help="Colour links by kinetic energy (default: %(default)s)")
     p.add_argument("--no-legend", action="store_true",
                    help="Disable the element legend on the animation")
     p.add_argument("--no-date", action="store_true",
@@ -688,7 +693,7 @@ def main(argv=None) -> int:
         chosen, save_path=out_path,
         fps=args.fps, dpi=args.dpi, figsize=args.figsize,
         trails=ENABLE_TRAILS and not args.no_trails and scene not in ("ring", "mesh"),
-        energy_color=ENABLE_ENERGY_COLOR and not args.no_energy_color,
+        energy_color=args.energy_color,
         legend=ENABLE_LEGEND and not args.no_legend,
         show_date=ENABLE_CREATION_DATE and not args.no_date,
         title=scene_title(scene, chosen_params),
