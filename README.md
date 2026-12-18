@@ -8,7 +8,8 @@ Each post randomly selects one scene family:
 
 - 50% classic chain pendulums, including hubs, bridges and moving pivots.
 - 16.7% elastic rings moving in a horizontal plane.
-- 16.7% suspended spring meshes with a moving support.
+- 16.7% suspended spring meshes: ~100 random nodes with a regular grid inside
+  (drawn in its own colour), hung from 4 supports on top, some of them moving.
 - 16.7% rings of chain pendulums joined by elastic springs.
 
 Sizes, masses, stiffness, initial motion and drives are sampled fresh.

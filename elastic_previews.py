@@ -15,7 +15,7 @@ from pendulum_system import _link_positions, animate_network, simulate_network
 
 SCENES = {
     "ring": (ring_scene, "Elastic ring\n12 masses | motion in a horizontal plane"),
-    "mesh": (mesh_scene, "Suspended elastic mesh\n20 masses | one moving support"),
+    "mesh": (mesh_scene, "Suspended elastic mesh\nrandom mesh, regular grid inside"),
     "pendulum_ring": (pendulum_ring_scene, "Pendulum ring\n10 chains | elastic connections"),
 }
 

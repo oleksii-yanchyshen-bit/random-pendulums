@@ -69,14 +69,18 @@ class ElasticTests(unittest.TestCase):
         self.assertLess(np.max(np.abs(energy - energy[0])) / max(abs(energy[0]), 1), 1e-7)
 
     def test_driven_mesh_support_follows_requested_path(self):
-        params = mesh_scene()
+        params = mesh_scene(supports="mffm")
         result = simulate_network(**params, t_max=0.25, n_frames=8)
-        spec = params["chains"][0]["pivot_drive"]
-        expected = np.asarray(spec["centre"])[:, None] + np.asarray(spec["amp"])[:, None] * np.sin(
-            2 * np.pi * np.asarray(spec["freq"])[:, None] * result["t"])
-        np.testing.assert_allclose(result["pivots"][0], expected, atol=1e-12)
-        np.testing.assert_allclose(result["pivots"][4],
-                                   np.repeat(np.array(params["chains"][4]["pivot"])[:, None], 8, axis=1))
+        for i in (0, 3):
+            spec = params["chains"][i]["pivot_drive"]
+            expected = np.asarray(spec["centre"])[:, None] + np.asarray(spec["amp"])[:, None] * np.sin(
+                2 * np.pi * np.asarray(spec["freq"])[:, None] * result["t"]
+                + np.asarray(spec["phase"])[:, None])
+            np.testing.assert_allclose(result["pivots"][i], expected, atol=1e-12)
+        for i in (1, 2):
+            np.testing.assert_allclose(
+                result["pivots"][i],
+                np.repeat(np.array(params["chains"][i]["pivot"])[:, None], 8, axis=1))
 
     def test_point_and_chain_scenes_render_finite_springs(self):
         for build in (ring_scene, pendulum_ring_scene):

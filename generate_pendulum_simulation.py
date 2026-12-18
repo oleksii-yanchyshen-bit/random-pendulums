@@ -15,6 +15,7 @@ itself a free, dynamical point in space.
 
 Half of daily runs use these classic networks; the rest are elastic
 rings, suspended meshes, or rings of spring-coupled pendulums.
+Random elastic nets (--scene net) are available but not yet drawn at random.
 Without Telegram credentials, the script just writes an MP4 to disk.
 --no-post always keeps the result local, even with credentials set.
 
@@ -68,12 +69,18 @@ ENABLE_MULTIBOB_PENDULUMS = True  # occasional long chains with a few heavy
                                   # triple / multi-bob pendulums
 
 
-SCENE_WEIGHTS = {"pendulum": 0.5, "ring": 1 / 6, "mesh": 1 / 6, "pendulum_ring": 1 / 6}
+# "net" is available with --scene net but is not drawn at random yet. Keep
+# new families last so earlier seeds still select the same family.
+GRID_NODE_COLOR = "#7b3fa0"   # regular grid inside the suspended mesh
+
+SCENE_WEIGHTS = {"pendulum": 0.5, "ring": 1 / 6, "mesh": 1 / 6, "pendulum_ring": 1 / 6,
+                 "net": 0.0}
 SCENE_NAMES = {
     "pendulum": "Chain pendulum network",
     "ring": "Elastic ring",
     "mesh": "Suspended elastic mesh",
     "pendulum_ring": "Pendulum ring",
+    "net": "Elastic net",
 }
 
 
@@ -96,9 +103,19 @@ def scene_title(scene: str, params: dict) -> str | None:
         return None
     count = len(params["chains"])
     detail = {"ring": f"{count} masses | horizontal plane",
-              "mesh": f"{count} nodes | one moving support",
-              "pendulum_ring": f"{count} chains | elastic connections"}[scene]
+              "mesh": f"{count} nodes | {_mesh_supports(params)}",
+              "pendulum_ring": f"{count} chains | elastic connections",
+              "net": f"{count} masses | 2 moving supports, 1 fixed"}[scene]
     return f"{SCENE_NAMES[scene]}\n{detail}"
+
+
+def _mesh_supports(params: dict) -> str:
+    moving = sum("pivot_drive" in c for c in params["chains"])
+    fixed = sum(c.get("free_pivot") is False and "pivot_drive" not in c
+                for c in params["chains"])
+    if not fixed:
+        return f"{moving} moving support{'s' if moving != 1 else ''}"
+    return f"{moving} moving, {fixed} fixed support{'s' if moving + fixed != 1 else ''}"
 
 
 def build_caption(scene: str, params: dict, seed: int) -> str:
@@ -111,7 +128,8 @@ def build_caption(scene: str, params: dict, seed: int) -> str:
     if n_driven:
         extras.append(f"{n_driven} driven")
     extras_str = f" ({', '.join(extras)})" if extras else ""
-    unit = "masses" if scene == "ring" else "nodes" if scene == "mesh" else "chains"
+    unit = ("masses" if scene in ("ring", "net") else "nodes" if scene == "mesh"
+            else "chains")
     if len(chains) == 1:
         unit = "mass" if unit == "masses" else unit[:-1]
     kappas = [s["kappa"] for s in springs]
@@ -120,12 +138,23 @@ def build_caption(scene: str, params: dict, seed: int) -> str:
     else:
         low, high = f"{min(kappas):.1f}", f"{max(kappas):.1f}"
         stiffness = low if low == high else f"{low}..{high}"
-    plane = "Horizontal plane (g=0)\n" if scene == "ring" else ""
+    plane = "Horizontal plane (g=0)\n" if scene in ("ring", "net") else ""
     return (f"{SCENE_NAMES[scene]}\n"
             f"{len(chains)} {unit}{extras_str}, "
             f"{len(springs)} spring{'s' if len(springs) != 1 else ''}\n"
             f"{plane}d={params['d']:.4g}, κ={stiffness}\n"
             f"scene={scene}, seed={seed}")
+
+
+def _node_style(params: dict) -> dict:
+    """Smaller dots for crowded scenes; marked grid nodes in their own colour."""
+    style = {}
+    if len(params["chains"]) > 50:
+        style["mass_size"] = 55.0
+    grid = [i for i, c in enumerate(params["chains"]) if c.get("grid")]
+    if grid:
+        style["highlight"] = {"chains": grid, "color": GRID_NODE_COLOR, "label": "grid node"}
+    return style
 
 
 def _natural_freq(L: float, g: float = 9.8) -> float:
@@ -516,7 +545,8 @@ def parse_args(argv=None) -> argparse.Namespace:
                    help="Telegram channel name (e.g. @my_channel)")
     p.add_argument("--seed", type=int, default=None, help="RNG seed")
     p.add_argument("--scene", choices=("random", *SCENE_WEIGHTS), default="random",
-                   help="Scene family (default: 50%% classic, the rest split equally)")
+                   help="Scene family (default: 50%% classic, the rest split equally "
+                        "between ring, mesh and pendulum_ring; net only on request)")
     p.add_argument("--no-post", action="store_true",
                    help="Render locally without posting, even when Telegram credentials are set")
 
@@ -651,6 +681,7 @@ def main(argv=None) -> int:
                     connections=params["connections"],
                     d=params["d"],
                     g=params.get("g", 9.8),
+                    repulsion=params.get("repulsion"),
                     t_max=args.t_max,
                     n_frames=args.n_frames,
                     rtol=args.rtol,
@@ -692,11 +723,12 @@ def main(argv=None) -> int:
     fig, _anim, actual_path = animate_network(
         chosen, save_path=out_path,
         fps=args.fps, dpi=args.dpi, figsize=args.figsize,
-        trails=ENABLE_TRAILS and not args.no_trails and scene not in ("ring", "mesh"),
+        trails=ENABLE_TRAILS and not args.no_trails and scene not in ("ring", "mesh", "net"),
         energy_color=args.energy_color,
         legend=ENABLE_LEGEND and not args.no_legend,
         show_date=ENABLE_CREATION_DATE and not args.no_date,
         title=scene_title(scene, chosen_params),
+        **_node_style(chosen_params),
     )
     if actual_path != out_path:
         log.warning("Wrote %s instead of %s (ffmpeg unavailable?)",

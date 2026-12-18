@@ -41,43 +41,116 @@ def ring_scene(rng: np.random.Generator | None = None):
     return dict(chains=chains, springs=springs, connections=connections, g=0, d=float(damping))
 
 
-def mesh_scene(rng: np.random.Generator | None = None):
-    rows, cols, sx, sy = 4, 5, 1.3, 1.3
-    mass, horizontal, vertical, diagonal = 0.38, 32, 48, 12
-    amplitude, frequency, kick = (0.30, 0.16), (0.32, 0.24), (-0.9, 1.0)
-    damping, parity = 0.025, 0
-    if rng is not None:
-        rows, cols = int(rng.integers(3, 6)), int(rng.integers(4, 7))
-        sx, sy = rng.uniform(1.0, 1.6, size=2)
-        mass = rng.uniform(0.28, 0.48)
-        horizontal, vertical, diagonal = rng.uniform(24, 50), rng.uniform(40, 75), rng.uniform(10, 22)
-        amplitude = (rng.uniform(0.18, 0.55), rng.uniform(0.08, 0.28))
-        frequency = tuple(rng.uniform(0.18, 0.42, size=2))
-        kick = (rng.uniform(-1.2, 1.2), rng.uniform(0.5, 1.3))
-        damping, parity = rng.uniform(0.012, 0.035), int(rng.integers(2))
-    rest = np.array([((c - (cols - 1) / 2) * sx, ((rows - 1) / 2 - r) * sy)
+MESH_MOVING_PROBABILITY = 0.5   # chance that each top support moves (never all fixed)
+MESH_IN_PHASE_PROBABILITY = 0.5  # chance that the moving supports share one drive
+MESH_WIDTH, MESH_TOP, MESH_BOTTOM = 6.0, 3.0, -3.6
+
+
+def mesh_scene(rng: np.random.Generator | None = None, *, supports: str | None = None):
+    """A random triangulated mesh with a regular grid inside, hung from 4 supports.
+
+    The first four chains are the supports along the top edge, left to right;
+    ``supports`` fixes which move (``"m"``) and which stay put (``"f"``), e.g.
+    ``"fmmf"``. The grid nodes are marked ``"grid": True`` in their chains so
+    the animation can colour them. Springs start at rest; higher springs carry
+    more of the weight and are stiffer.
+    """
+    from scipy.spatial import Delaunay
+
+    rng = np.random.default_rng(0) if rng is None else rng
+    if supports is None:
+        moving = rng.random(4) < MESH_MOVING_PROBABILITY
+        if not moving.any():
+            moving[rng.integers(4)] = True
+        supports = "".join("m" if m else "f" for m in moving)
+    if len(supports) != 4 or set(supports) - {"m", "f"}:
+        raise ValueError("supports must be 4 letters, each 'm' (moving) or 'f' (fixed)")
+    width, top, bottom = MESH_WIDTH, MESH_TOP, MESH_BOTTOM
+
+    # Inner regular grid.
+    rows, cols = int(rng.integers(4, 7)), int(rng.integers(4, 7))
+    gw, gh = width * rng.uniform(0.38, 0.5), (top - bottom) * rng.uniform(0.38, 0.5)
+    gx0 = rng.uniform(-width / 2 + 1.2, width / 2 - 1.2 - gw)
+    gy0 = rng.uniform(bottom + 1.2, top - 1.2 - gh)
+    grid = np.array([[gx0 + gw * c / (cols - 1), gy0 + gh * (1 - r / (rows - 1))]
                      for r in range(rows) for c in range(cols)])
-    initial = rest.copy()
-    initial[(rows // 2) * cols + cols // 2] += [0.55, 0.1]
-    initial[(rows - 1) * cols + 1] += [-0.3, -0.25]
-    chains = [{"N": 0, "pivot": p, "pivot_mass": float(mass)} for p in initial]
-    chains[0].update(free_pivot=False, pivot_drive={
-        "centre": rest[0], "amp": amplitude, "freq": frequency, "phase": (0, 0),
-    })
-    chains[cols - 1]["free_pivot"] = False
-    chains[-1]["pivot_velocity0"] = kick
-    springs, connections = [], []
+    border = [r * cols + c for r in range(rows) for c in range(cols)
+              if r in (0, rows - 1) or c in (0, cols - 1)]
+
+    # Supports on top, then random points kept clear of the grid.
+    xs = np.linspace(-width / 2, width / 2, 4) + rng.uniform(-0.2, 0.2, 4)
+    outer = [np.array([x, top]) for x in xs]
+    n_outer = int(rng.integers(63, 77))
+    spacing = 0.8 * np.sqrt((width * (top - bottom) - gw * gh) / n_outer)
+    margin = 0.6 * spacing
+    for _ in range(400 * n_outer):
+        if len(outer) == 4 + n_outer:
+            break
+        p = np.array([rng.uniform(-width / 2, width / 2), rng.uniform(bottom, top)])
+        if gx0 - margin < p[0] < gx0 + gw + margin and gy0 - margin < p[1] < gy0 + gh + margin:
+            continue
+        if all(np.hypot(*(p - q)) >= spacing for q in outer):
+            outer.append(p)
+    outer = np.array(outer)
+    n_out = len(outer)
+    pts = np.vstack([outer, grid])
+
+    # Outer springs: triangulate the random points with the grid border,
+    # skipping the grid's interior and edges the grid already has.
+    tri_pts = np.vstack([outer, grid[border]])
+    tri_index = list(range(n_out)) + [n_out + b for b in border]
+    outer_edges = set()
+    for simplex in Delaunay(tri_pts).simplices:
+        c = tri_pts[simplex].mean(axis=0)
+        if gx0 < c[0] < gx0 + gw and gy0 < c[1] < gy0 + gh:
+            continue
+        for k in range(3):
+            a, b = sorted((tri_index[simplex[k]], tri_index[simplex[(k + 1) % 3]]))
+            if (a >= n_out and b >= n_out) or (a < 4 and b < 4):
+                continue
+            outer_edges.add((a, b))
+    outer_edges = sorted(outer_edges)
+    lengths = np.array([np.hypot(*(pts[a] - pts[b])) for a, b in outer_edges])
+    outer_edges = [e for e, l in zip(outer_edges, lengths) if l <= 2.2 * np.median(lengths)]
+    grid_edges = []
     for r in range(rows):
         for c in range(cols):
-            i = r * cols + c
+            i = n_out + r * cols + c
             if c + 1 < cols:
-                _edge(springs, connections, i, i + 1, sx, horizontal)
+                grid_edges.append((i, i + 1))
             if r + 1 < rows:
-                _edge(springs, connections, i, i + cols, sy, vertical)
+                grid_edges.append((i, i + cols))
             if r + 1 < rows and c + 1 < cols:
-                a, b = (i, i + cols + 1) if (r + c + parity) % 2 == 0 else (i + 1, i + cols)
-                _edge(springs, connections, a, b, np.hypot(sx, sy), diagonal)
-    return dict(chains=chains, springs=springs, connections=connections, g=9.8, d=float(damping))
+                grid_edges.append((i, i + cols + 1) if (r + c) % 2 == 0 else (i + 1, i + cols))
+    edges = outer_edges + grid_edges
+    rest = np.array([np.hypot(*(pts[a] - pts[b])) for a, b in edges])
+    stiffness = np.concatenate([rng.uniform(18, 30, len(outer_edges)),
+                                np.full(len(grid_edges), rng.uniform(30, 55))])
+    height = (np.array([0.5 * (pts[a, 1] + pts[b, 1]) for a, b in edges]) - bottom) / (top - bottom)
+    stiffness = stiffness * (1 + 1.6 * height)
+    mass = float(rng.uniform(11, 17)) / len(pts)
+
+    chains = [{"N": 0, "pivot": p, "pivot_mass": mass} for p in pts]
+    for i in range(n_out, len(pts)):
+        chains[i]["grid"] = True
+    drive_amp = (rng.uniform(0.4, 0.8), rng.uniform(0.1, 0.3))
+    base_f = rng.uniform(0.2, 0.42)
+    in_phase = bool(rng.random() < MESH_IN_PHASE_PROBABILITY)
+    for i, kind in enumerate(supports):
+        chains[i]["free_pivot"] = False
+        if kind == "m":
+            amp = np.array([drive_amp[0] * rng.uniform(0.7, 1.3), drive_amp[1] * rng.uniform(0.7, 1.3)])
+            freq = (base_f, base_f) if in_phase else tuple(rng.uniform(0.18, 0.42, 2))
+            phase = np.zeros(2) if in_phase else rng.uniform(0, 2 * np.pi, 2)
+            chains[i]["pivot_drive"] = {"centre": tuple(pts[i] - amp * np.sin(phase)),
+                                        "amp": tuple(amp), "freq": tuple(freq),
+                                        "phase": tuple(phase)}
+    springs, connections = [], []
+    for (a, b), length, k in zip(edges, rest, stiffness):
+        _edge(springs, connections, a, b, length, k)
+    return dict(chains=chains, springs=springs, connections=connections, g=9.8,
+                d=float(rng.uniform(0.018, 0.032)),
+                repulsion={"range": 0.35 * float(np.median(rest)), "stiffness": 120.0})
 
 
 def pendulum_ring_scene(rng: np.random.Generator | None = None):
@@ -206,4 +279,137 @@ def pendulum_mesh_scene(*, rows=4, cols=5, spacing=1.2, lengths=(4.0, 4.0),
     return dict(chains=chains, springs=springs, connections=connections, g=9.8, d=float(d))
 
 
-ELASTIC_SCENES = {"ring": ring_scene, "mesh": mesh_scene, "pendulum_ring": pendulum_ring_scene}
+# --------------------------------------------------------------------------- #
+# Random elastic net: scattered masses, triangulated, on moving supports      #
+# --------------------------------------------------------------------------- #
+
+NET_RESONANCE_PROBABILITY = 0.4   # share of nets whose supports drive a normal mode
+NET_HOLE_PROBABILITY = 0.5        # share of nets with a hole (an irregular ring)
+
+
+def _scatter(rng, count, r_in, r_out, min_dist, centre=(0.0, 0.0), hole=0.0):
+    """Up to ``count`` points, uniform over an annulus, at least min_dist apart."""
+    points = []
+    for _ in range(200 * count):
+        if len(points) == count:
+            break
+        r = np.sqrt(rng.uniform(r_in ** 2, r_out ** 2))
+        a = rng.uniform(0, 2 * np.pi)
+        p = np.array([r * np.cos(a), r * np.sin(a)])
+        if np.hypot(*(p - centre)) <= hole:
+            continue
+        if all(np.hypot(*(p - q)) >= min_dist for q in points):
+            points.append(p)
+    return np.array(points)
+
+
+def _triangulated_edges(points, hole_centre=None, hole_radius=0.0, max_ratio=2.2):
+    """Delaunay edges, minus triangles inside the hole and long hull slivers."""
+    from scipy.spatial import Delaunay
+
+    edges = set()
+    for simplex in Delaunay(points).simplices:
+        if hole_centre is not None and \
+                np.hypot(*(points[simplex].mean(axis=0) - hole_centre)) < hole_radius:
+            continue
+        for k in range(3):
+            a, b = sorted((int(simplex[k]), int(simplex[(k + 1) % 3])))
+            edges.add((a, b))
+    edges = sorted(edges)
+    lengths = np.array([np.hypot(*(points[a] - points[b])) for a, b in edges])
+    keep = lengths <= max_ratio * np.median(lengths)
+    return [e for e, k in zip(edges, keep) if k]
+
+
+def _supports(points, count):
+    """Points on the outer rim, spread roughly evenly by angle (360/count apart).
+
+    Only the outer 40% of points by radius qualify, so a support never sits
+    on the inner edge of a ring.
+    """
+    angle = np.arctan2(points[:, 1], points[:, 0])
+    radius = np.hypot(points[:, 0], points[:, 1])
+    start = angle[np.argmax(radius)]
+    inner = radius < np.quantile(radius, 0.6)
+    chosen = []
+    for k in range(count):
+        gap = np.abs((angle - start - 2 * np.pi * k / count + np.pi) % (2 * np.pi) - np.pi)
+        score = gap - 0.15 * radius
+        score[inner] = np.inf
+        score[chosen] = np.inf
+        chosen.append(int(np.argmin(score)))
+    return chosen
+
+
+def net_normal_modes(points, masses, edges, stiffness, clamped):
+    """Small-oscillation frequencies (Hz) about the rest shape, supports clamped."""
+    from scipy.linalg import eigh
+
+    free = [i for i in range(len(points)) if i not in set(clamped)]
+    slot = {node: k for k, node in enumerate(free)}
+    K = np.zeros((2 * len(free), 2 * len(free)))
+    for (a, b), k in zip(edges, stiffness):
+        u = (points[b] - points[a]) / np.hypot(*(points[b] - points[a]))
+        block = k * np.outer(u, u)
+        for i, j, sign in ((a, a, 1), (b, b, 1), (a, b, -1), (b, a, -1)):
+            if i in slot and j in slot:
+                K[2 * slot[i]:2 * slot[i] + 2, 2 * slot[j]:2 * slot[j] + 2] += sign * block
+    eigenvalues = eigh(K, np.diag(np.repeat(masses[free], 2)), eigvals_only=True)
+    return np.sqrt(np.maximum(eigenvalues, 0.0)) / (2 * np.pi)
+
+
+def scatter_net_scene(rng: np.random.Generator | None = None, *, hole: bool | None = None,
+                      resonant: bool | None = None):
+    """Randomly scattered masses joined by a triangulated spring net.
+
+    Sometimes the net has a hole and reads as an irregular ring. It lies in
+    a horizontal plane; two supports on its rim move sinusoidally and a third
+    is fixed. With probability NET_RESONANCE_PROBABILITY both supports drive
+    one of the net's five lowest normal modes with a small amplitude, so the
+    motion builds up. Masses repel springs they do not belong to, so the net
+    cannot fold through itself. Every spring starts at its rest length.
+    """
+    rng = np.random.default_rng(0) if rng is None else rng
+    if hole is None:
+        hole = bool(rng.random() < NET_HOLE_PROBABILITY)
+    if resonant is None:
+        resonant = bool(rng.random() < NET_RESONANCE_PROBABILITY)
+    if hole:
+        hole_centre = rng.uniform(-0.4, 0.4, 2)
+        points = _scatter(rng, int(rng.integers(22, 29)), 1.6, 4.0, 0.8,
+                          centre=hole_centre, hole=1.4)
+        edges = _triangulated_edges(points, hole_centre, 1.9)
+    else:
+        points = _scatter(rng, int(rng.integers(16, 23)), 0.0, 3.4, 0.85)
+        edges = _triangulated_edges(points)
+    masses = np.exp(rng.uniform(np.log(0.3), np.log(3.0), len(points)))
+    rest = np.array([np.hypot(*(points[a] - points[b])) for a, b in edges])
+    stiffness = rng.uniform(10, 18, len(edges))
+
+    driven, fixed = (lambda s: (s[:2], s[2]))(_supports(points, 3))
+    chains = [{"N": 0, "pivot": p, "pivot_mass": float(m)} for p, m in zip(points, masses)]
+    chains[fixed]["free_pivot"] = False
+    if resonant:
+        modes = net_normal_modes(points, masses, edges, stiffness, [*driven, fixed])
+        frequency = float(modes[int(rng.integers(0, 5))])
+    for n, i in enumerate(driven):
+        radial = points[i] / np.hypot(*points[i])
+        direction = radial if n == 0 else np.array([-radial[1], radial[0]])
+        amplitude = np.abs(direction) * (rng.uniform(0.12, 0.2) if resonant
+                                         else rng.uniform(0.35, 0.6))
+        freq = frequency if resonant else float(rng.uniform(0.3, 0.6))
+        phase = rng.uniform(0, 2 * np.pi, 2)
+        chains[i].update(free_pivot=False, pivot_drive={
+            # Centred so that the support starts exactly at its rest point.
+            "centre": tuple(points[i] - amplitude * np.sin(phase)),
+            "amp": tuple(amplitude), "freq": (freq, freq), "phase": tuple(phase)})
+
+    springs, connections = [], []
+    for (a, b), length, k in zip(edges, rest, stiffness):
+        _edge(springs, connections, a, b, length, k)
+    return dict(chains=chains, springs=springs, connections=connections, g=0.0, d=0.04,
+                repulsion={"range": 0.35 * float(np.median(rest)), "stiffness": 80.0})
+
+
+ELASTIC_SCENES = {"ring": ring_scene, "mesh": mesh_scene, "pendulum_ring": pendulum_ring_scene,
+                  "net": scatter_net_scene}

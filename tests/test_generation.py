@@ -115,7 +115,10 @@ class GenerationTests(unittest.TestCase):
                     code = gen.main(["--scene", scene, "--seed", "5", "--no-post", "-o", "test.mp4"])
                     self.assertEqual(code, 0)
                     post.assert_not_called()
-                    self.assertEqual(simulate.call_args.kwargs["g"], 0 if scene == "ring" else 9.8)
+                    self.assertEqual(simulate.call_args.kwargs["g"],
+                                     0 if scene in ("ring", "net") else 9.8)
+                    self.assertEqual(simulate.call_args.kwargs["repulsion"] is not None,
+                                     scene in ("net", "mesh"))
                     self.assertIn(gen.SCENE_NAMES[scene], render.call_args.kwargs["title"])
                     self.assertEqual(render.call_args.kwargs["trails"], scene == "pendulum_ring")
         with patch.dict(os.environ, {"TG_TOKEN": "only-token", "TG_CHANNEL": ""}):
@@ -130,7 +133,7 @@ class GenerationTests(unittest.TestCase):
         post.assert_called_once()
         caption = post.call_args.args[3]
         self.assertIn("Suspended elastic mesh", caption)
-        self.assertIn("nodes (1 driven)", caption)
+        self.assertRegex(caption, r"nodes \([1-4] driven\)")
         self.assertIn("scene=mesh, seed=5", caption)
         self.assertLess(len(caption), 1024)
 

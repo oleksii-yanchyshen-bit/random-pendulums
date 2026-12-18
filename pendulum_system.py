@@ -45,6 +45,7 @@ from typing import Iterable
 
 import numpy as np
 from scipy.integrate import solve_ivp
+from scipy.spatial import cKDTree
 from threadpoolctl import threadpool_limits
 import matplotlib.pyplot as plt
 import matplotlib.colors as mcolors
@@ -133,6 +134,39 @@ def _initial_vector(value, size, name):
     return result
 
 
+def _repulsion(points, rp, ra, rb, reach, stiffness):
+    """Soft node-segment contact forces and their potential energy.
+
+    For each (node p, segment a-b) pair at distance d < reach the potential
+    is stiffness * (reach - d)**3 / (3 * reach): zero, with zero force and
+    zero curvature, at the edge of its range. The closest point on the
+    segment is c = a + t (b - a); by the envelope theorem the gradient of d
+    is n = (p - c) / d for p, -(1 - t) n for a and -t n for b, so the
+    forces are equal and opposite and conserve energy.
+    """
+    forces = np.zeros_like(points)
+    if rp.size == 0:
+        return forces, 0.0
+    a, b, x = points[ra], points[rb], points[rp]
+    ab = b - a
+    t = np.clip(np.einsum("ij,ij->i", x - a, ab)
+                / np.maximum(np.einsum("ij,ij->i", ab, ab), 1e-300), 0.0, 1.0)
+    gap = x - (a + t[:, None] * ab)
+    d = np.sqrt(np.einsum("ij,ij->i", gap, gap) + (1e-9 * reach) ** 2)
+    active = d < reach
+    if not active.any():
+        return forces, 0.0
+    t, gap, d = t[active], gap[active], d[active]
+    overlap = reach - d
+    push = (stiffness * overlap ** 2 / reach / d)[:, None] * gap
+    n_points = len(points)
+    for idx, weight in ((rp[active], 1.0), (ra[active], -(1.0 - t)), (rb[active], -t)):
+        f = push * (weight[:, None] if np.ndim(weight) else weight)
+        forces[:, 0] += np.bincount(idx, f[:, 0], n_points)
+        forces[:, 1] += np.bincount(idx, f[:, 1], n_points)
+    return forces, float(np.sum(stiffness * overlap ** 3 / (3.0 * reach)))
+
+
 def _find_ffmpeg():
     """Locate the ffmpeg binary, with fallbacks for macOS conda envs.
 
@@ -199,6 +233,7 @@ def simulate_network(
     method: str = "DOP853",
     rtol: float = 1.0e-8,
     atol: float = 1.0e-10,
+    repulsion: dict | None = None,
 ):
     """Simulate a network of chain pendulums coupled by springs.
 
@@ -254,12 +289,20 @@ def simulate_network(
         ``joint``   — joint index in [0, N].  0 = pivot, N = tip.
         ``spring``  — index into ``springs``
 
+    repulsion : optional dict ``{"range": r, "stiffness": k}``.  Adds a
+        soft contact between every point mass (a chain with N = 0) and
+        every finite-rest spring between two other point masses, so nodes
+        cannot pass through edges and meshes do not fold over themselves.
+        The force grows as k (r - d)² / r inside distance r and the
+        potential is conservative.
+
     Returns
     -------
     dict with keys
         t, angles (list of (N, T) per chain), pivots (list of (2, T) per
         chain — constant for fixed-pivot chains), angular_velocities,
-        pivot_velocities, chains, springs, connections, solver_stats.
+        pivot_velocities, chains, springs, connections, solver_stats,
+        and ``repulsion`` (None, or its settings and pair arrays).
     """
     if not chains:
         raise ValueError("Need at least one chain.")
@@ -396,77 +439,206 @@ def simulate_network(
     if total_dof == 0:
         raise ValueError("Need at least one dynamic degree of freedom")
 
-    # Group connections by spring for fast iteration.
+    # Group connections by spring.
     springs_conns = [[] for _ in springs]
     for c in connections:
         springs_conns[c["spring"]].append(c)
 
+    # ----- Vectorised spring layout ---------------------------------------- #
+    # Each distinct (chain, joint) attachment is one row of a point array.
+    # Every spring is expanded into the pairwise edges of its potential, so
+    # all spring forces come from one array operation per RHS call.  For a
+    # zero-rest hub the pair forces sum to the original centroid force
+    # -κ (n r_i - Σ r).
+    attach_keys = sorted({(c["chain"], c["joint"]) for c in connections})
+    attach_index = {key: n for n, key in enumerate(attach_keys)}
+    n_attach = len(attach_keys)
+    edge_a, edge_b, edge_k, edge_rest = [], [], [], []
+    for s_idx, sc in enumerate(springs_conns):
+        idx = [attach_index[(c["chain"], c["joint"])] for c in sc]
+        for p in range(len(idx)):
+            for q in range(p + 1, len(idx)):
+                edge_a.append(idx[p])
+                edge_b.append(idx[q])
+                edge_k.append(float(springs[s_idx]["kappa"]))
+                edge_rest.append(float(springs[s_idx].get("rest_length", 0.0)))
+    edge_a = np.asarray(edge_a, dtype=int)
+    edge_b = np.asarray(edge_b, dtype=int)
+    edge_k = np.asarray(edge_k, dtype=float)
+    edge_rest = np.asarray(edge_rest, dtype=float)
+    finite = np.flatnonzero(edge_rest > 0)
+    all_finite = finite.size == edge_a.size
+    finite_a, finite_b = edge_a[finite], edge_b[finite]
+    finite_rest = edge_rest[finite]
+    finite_eps2 = (1e-9 * finite_rest) ** 2
+
+    # Where each attachment's position comes from: a constant (fixed
+    # pivot), the state vector (free pivot), a driver, or a chain's links.
+    attach_const = np.zeros((n_attach, 2))
+    free_rows, free_state = [], []
+    driven_rows = []
+    link_rows = [[] for _ in range(K)]      # per chain: (joint > 0, row)
+    chain_rows = [[] for _ in range(K)]     # per chain: every row
+    for n, (ci, j) in enumerate(attach_keys):
+        cd = chain_data[ci]
+        chain_rows[ci].append(n)
+        if j > 0:
+            link_rows[ci].append((j, n))
+        elif cd["free_pivot"]:
+            free_rows.append(n)
+            free_state.append(offsets[ci])
+        elif cd["driven"]:
+            driven_rows.append((n, cd["driver"][0]))
+        else:
+            attach_const[n] = cd["pivot_init"]
+    free_rows = np.asarray(free_rows, dtype=int)
+    free_state = np.asarray(free_state, dtype=int)
+
+    # Free point masses (N = 0) are integrated together; chains with links
+    # keep their per-chain mass-matrix solve.
+    link_chains = [i for i, cd in enumerate(chain_data) if cd["N"] > 0]
+    node_chains = [i for i, cd in enumerate(chain_data)
+                   if cd["N"] == 0 and cd["free_pivot"]]
+    node_x = np.asarray([offsets[i] for i in node_chains], dtype=int)
+    node_rows = np.asarray([attach_index.get((i, 0), n_attach) for i in node_chains],
+                           dtype=int)   # n_attach → an always-zero force row
+    node_mass = np.asarray([chain_data[i]["pivot_mass"] for i in node_chains])
+
+    rep = None
+    if repulsion:
+        reach = float(repulsion["range"])
+        rep_k = float(repulsion["stiffness"])
+        if not (np.isfinite(reach) and reach > 0 and np.isfinite(rep_k) and rep_k >= 0):
+            raise ValueError("repulsion range must be positive and stiffness non-negative")
+        nodes = sorted(n for n, (ci, j) in enumerate(attach_keys) if chain_data[ci]["N"] == 0)
+        node_set = set(nodes)
+        segments = sorted({(min(a, b), max(a, b))
+                           for a, b, r in zip(edge_a, edge_b, edge_rest)
+                           if r > 0 and a in node_set and b in node_set})
+        rep_nodes = np.asarray(nodes, dtype=int)
+        seg_a = np.asarray([a for a, _ in segments], dtype=int)
+        seg_b = np.asarray([b for _, b in segments], dtype=int)
+        # Every (node, segment) pair with the node not an endpoint.  Reported
+        # in the result; the RHS only evaluates the nearby ones (see below).
+        all_p = np.repeat(rep_nodes, seg_a.size)
+        all_a, all_b = np.tile(seg_a, rep_nodes.size), np.tile(seg_b, rep_nodes.size)
+        keep = (all_p != all_a) & (all_p != all_b)
+        rep = (all_p[keep], all_a[keep], all_b[keep], reach, rep_k)
+        # Verlet neighbour list: pairs closer than reach + skin at the last
+        # rebuild.  A node and a segment each move at most half the skin
+        # before the next rebuild, so their distance shrinks by at most the
+        # skin and every pair within reach is in the list: the forces are
+        # exactly those of the full pair set.
+        skin = reach
+        nbr = {"ref": None, "pairs": None}
+
+        def _neighbour_pairs(P):
+            if rep[0].size == 0:
+                return rep[:3]
+            X = P[rep_nodes]
+            ref = nbr["ref"]
+            if ref is not None and np.max(np.einsum("ij,ij->i", X - ref, X - ref)) < (0.5 * skin) ** 2:
+                return nbr["pairs"]
+            A, B = P[seg_a], P[seg_b]
+            half = 0.5 * np.sqrt(np.max(np.einsum("ij,ij->i", B - A, B - A)))
+            hits = cKDTree(0.5 * (A + B)).query_ball_point(X, reach + skin + half)
+            counts = np.fromiter((len(h) for h in hits), dtype=int, count=len(hits))
+            cand_s = np.fromiter((j for h in hits for j in h), dtype=int, count=int(counts.sum()))
+            cand_p = np.repeat(rep_nodes, counts)
+            pa, pb = seg_a[cand_s], seg_b[cand_s]
+            ok = (cand_p != pa) & (cand_p != pb)
+            cand_p, pa, pb = cand_p[ok], pa[ok], pb[ok]
+            ab = P[pb] - P[pa]
+            t = np.clip(np.einsum("ij,ij->i", P[cand_p] - P[pa], ab)
+                        / np.maximum(np.einsum("ij,ij->i", ab, ab), 1e-300), 0.0, 1.0)
+            gap = P[cand_p] - (P[pa] + t[:, None] * ab)
+            near = np.einsum("ij,ij->i", gap, gap) < (reach + skin) ** 2
+            nbr["ref"] = X.copy()
+            nbr["pairs"] = (cand_p[near], pa[near], pb[near])
+            return nbr["pairs"]
+
     # ----- ODE RHS --------------------------------------------------------- #
     def deriv(t, state):
         out = np.empty_like(state)
+        q_all = state[:total_dof]
+        qd_all = state[total_dof:]
 
-        # Per-chain views into state.  For driven chains, the pivot
-        # position and velocity come from the driver evaluated at t.
-        cs = []  # per-chain dict: {pivot, alpha, pivot_vel, omega, pivot_acc}
-        for i, cd in enumerate(chain_data):
+        # Attachment positions.
+        P = attach_const.copy()
+        if free_rows.size:
+            P[free_rows, 0] = q_all[free_state]
+            P[free_rows, 1] = q_all[free_state + 1]
+        for n, pos_fn in driven_rows:
+            P[n] = pos_fn(t)
+
+        # Per-chain views for chains with links.  For driven chains, the
+        # pivot position and velocity come from the driver evaluated at t.
+        cs = {}
+        for i in link_chains:
+            cd = chain_data[i]
             q = state[offsets[i]:offsets[i + 1]]
             qd = state[total_dof + offsets[i]:total_dof + offsets[i + 1]]
             if cd["free_pivot"]:
-                cs.append({
-                    "pivot": q[:2], "alpha": q[2:],
-                    "pivot_vel": qd[:2], "omega": qd[2:],
-                    "pivot_acc": np.zeros(2),
-                })
+                cur = {"pivot": q[:2], "alpha": q[2:],
+                       "pivot_vel": qd[:2], "omega": qd[2:]}
             elif cd["driven"]:
                 pos_fn, vel_fn, acc_fn = cd["driver"]
-                cs.append({
-                    "pivot": pos_fn(t), "alpha": q,
-                    "pivot_vel": vel_fn(t), "omega": qd,
-                    "pivot_acc": acc_fn(t),
-                })
+                cur = {"pivot": pos_fn(t), "alpha": q,
+                       "pivot_vel": vel_fn(t), "omega": qd, "pivot_acc": acc_fn(t)}
             else:
-                cs.append({
-                    "pivot": cd["pivot_init"], "alpha": q,
-                    "pivot_vel": np.zeros(2), "omega": qd,
-                    "pivot_acc": np.zeros(2),
-                })
+                cur = {"pivot": cd["pivot_init"], "alpha": q,
+                       "pivot_vel": np.zeros(2), "omega": qd}
+            cur["sin"] = np.sin(cur["alpha"])
+            cur["cos"] = np.cos(cur["alpha"])
+            if link_rows[i]:
+                l, pv = cd["l"], cur["pivot"]
+                xs = pv[0] + l * np.cumsum(cur["sin"])
+                ys = pv[1] - l * np.cumsum(cur["cos"])
+                for j, n in link_rows[i]:
+                    P[n, 0] = xs[j - 1]
+                    P[n, 1] = ys[j - 1]
+            cs[i] = cur
 
-        # Compute attach-point position of every connection.
-        attach_pos = {}
-        for c in connections:
-            ci, j = c["chain"], c["joint"]
-            l = chain_data[ci]["l"]
-            pv = cs[ci]["pivot"]
-            if j == 0:
-                attach_pos[(ci, j)] = pv
-            else:
-                sub = cs[ci]["alpha"][:j]
-                attach_pos[(ci, j)] = np.array([
-                    pv[0] + l * np.sin(sub).sum(),
-                    pv[1] - l * np.cos(sub).sum(),
-                ])
+        # Spring forces on every attachment, plus an always-zero last row.
+        F = np.zeros((n_attach + 1, 2))
+        if edge_a.size:
+            delta = P[edge_a] - P[edge_b]
+            scale = -edge_k
+            if finite.size:
+                d_f = delta if all_finite else delta[finite]
+                dist = np.sqrt(np.einsum("ij,ij->i", d_f, d_f) + finite_eps2)
+                if all_finite:
+                    scale = -edge_k * (1.0 - finite_rest / dist)
+                else:
+                    scale = scale.copy()
+                    scale[finite] *= 1.0 - finite_rest / dist
+            f = scale[:, None] * delta
+            for axis in (0, 1):
+                F[:n_attach, axis] += (np.bincount(edge_a, f[:, axis], n_attach)
+                                       - np.bincount(edge_b, f[:, axis], n_attach))
+        if rep is not None:
+            F[:n_attach] += _repulsion(P, *_neighbour_pairs(P), reach, rep_k)[0]
 
-        # Spring force on each (chain, joint) connection.
-        forces = {}
-        for s_idx, sc in enumerate(springs_conns):
-            if len(sc) < 2:
-                continue
-            kappa = float(springs[s_idx]["kappa"])
-            rest_length = float(springs[s_idx].get("rest_length", 0.0))
-            keys = [(c["chain"], c["joint"]) for c in sc]
-            points = np.array([attach_pos[key] for key in keys])
-            for key, F in zip(keys, _spring_forces(points, kappa, rest_length)):
-                forces[key] = forces.get(key, np.zeros(2)) + F
+        # Free point masses: m a = F - d v - m g ŷ.
+        if node_chains:
+            vx, vy = qd_all[node_x], qd_all[node_x + 1]
+            Fn = F[node_rows]
+            out[node_x] = vx
+            out[node_x + 1] = vy
+            out[total_dof + node_x] = (Fn[:, 0] - d * vx) / node_mass
+            out[total_dof + node_x + 1] = (Fn[:, 1] - d * vy) / node_mass - g
 
-        # Per-chain dynamics.
-        for i, cd in enumerate(chain_data):
+        # Per-chain dynamics for chains with links.
+        for i in link_chains:
+            cd = chain_data[i]
+            cur = cs[i]
             N = cd["N"]; l = cd["l"]
             M_hat, M_tilde = cd["M_hat"], cd["M_tilde"]
-            alpha = cs[i]["alpha"]; omega = cs[i]["omega"]
+            alpha = cur["alpha"]; omega = cur["omega"]
+            sin_a, cos_a = cur["sin"], cur["cos"]
 
             diff = alpha[:, None] - alpha[None, :]
             cos_d = np.cos(diff); sin_d = np.sin(diff)
-            cos_a = np.cos(alpha); sin_a = np.sin(alpha)
 
             # Standard angle dynamics: M_aa α̈ + ... = b_alpha
             M_aa = (l * l) * M_tilde * cos_d
@@ -476,32 +648,24 @@ def simulate_network(
                 - d * omega
             )
 
-            # Spring contributions on each angle.
-            # F_{i,j} acts at joint j, contributing to α_k iff k < j.
-            # ∂r_j/∂α_k = l (cos α_k, sin α_k).
-            # A joint may belong to several springs; forces already contain
-            # their sum and must be applied exactly once to the coordinates.
-            for j in cd["joint_indices"]:
-                key = (i, j)
-                if key not in forces or j == 0:
-                    continue
-                F = forces[key]
-                # contribute to α_0..α_{j-1}
-                b_alpha[:j] += l * (F[0] * cos_a[:j] + F[1] * sin_a[:j])
+            # Spring force F at joint j acts on α_0..α_{j-1}, since
+            # ∂r_j/∂α_k = l (cos α_k, sin α_k) for k < j.  A joint may belong
+            # to several springs; F already holds their sum.
+            for j, n in link_rows[i]:
+                Fj = F[n]
+                b_alpha[:j] += l * (Fj[0] * cos_a[:j] + Fj[1] * sin_a[:j])
 
             # Driven pivot: fictitious inertial force.  A pivot
             # accelerating with a_p in the lab frame is equivalent to a
             # uniform pseudo-gravity -a_p acting on every mass.  This
             # adds  -l · M_hat[k] · (a_px·cos α_k + a_py·sin α_k)  to b.
             if cd["driven"]:
-                a_p = cs[i]["pivot_acc"]
+                a_p = cur["pivot_acc"]
                 b_alpha -= l * M_hat * (a_p[0] * cos_a + a_p[1] * sin_a)
 
             if cd["free_pivot"]:
-                M_total = cd["M_total"]
-                m_p = cd["pivot_mass"]
-                M_eff = M_total + m_p   # effective inertia at pivot
-                pivot_vel = cs[i]["pivot_vel"]
+                M_eff = cd["M_total"] + cd["pivot_mass"]   # inertia at pivot
+                pivot_vel = cur["pivot_vel"]
 
                 # Augmented (N+2) x (N+2) mass matrix.
                 # | M_pp   M_pα |   | ẍ_p ÿ_p |
@@ -517,27 +681,19 @@ def simulate_network(
                 M_full[2:, :2] = M_pa.T
                 M_full[2:, 2:] = M_aa
 
-                # Pivot RHS: from kinetic-energy cross-terms + gravity + damping.
-                b_x = float(np.sum(M_hat * l * sin_a * omega ** 2)) - d * pivot_vel[0]
-                b_y = -float(np.sum(M_hat * l * cos_a * omega ** 2)) \
-                      - M_eff * g - d * pivot_vel[1]
-                # Translating the pivot translates EVERY attached joint.
-                # Tip/interior spring forces therefore act on it as well.
-                for j in cd["joint_indices"]:
-                    F = forces.get((i, j))
-                    if F is not None:
-                        b_x += F[0]
-                        b_y += F[1]
-
+                # Pivot RHS: kinetic-energy cross-terms + gravity + damping.
+                # Translating the pivot translates EVERY attached joint, so
+                # tip/interior spring forces act on it as well.
+                F_chain = F[chain_rows[i]].sum(axis=0)
                 b_full = np.empty(N + 2)
-                b_full[0] = b_x; b_full[1] = b_y
+                b_full[0] = (float(np.sum(M_hat * l * sin_a * omega ** 2))
+                             - d * pivot_vel[0] + F_chain[0])
+                b_full[1] = (-float(np.sum(M_hat * l * cos_a * omega ** 2))
+                             - M_eff * g - d * pivot_vel[1] + F_chain[1])
                 b_full[2:] = b_alpha
 
                 accel = np.linalg.solve(M_full, b_full)
-                # ẋ_p ẏ_p α̇  →  out (positions),  ẍ_p ÿ_p α̈  →  out (velocities)
-                out[offsets[i]:offsets[i + 1]] = np.concatenate(
-                    [pivot_vel, omega]
-                )
+                out[offsets[i]:offsets[i + 1]] = np.concatenate([pivot_vel, omega])
                 out[total_dof + offsets[i]:total_dof + offsets[i + 1]] = accel
             else:
                 accel = np.linalg.solve(M_aa, b_alpha)
@@ -615,6 +771,10 @@ def simulate_network(
             "method": method, "nfev": sol.nfev, "njev": sol.njev,
             "nlu": sol.nlu,
         },
+        "repulsion": None if rep is None else {
+            "range": rep[3], "stiffness": rep[4], "attach_keys": attach_keys,
+            "pairs": rep[:3],
+        },
     }
 
 
@@ -629,7 +789,9 @@ def animate_network(result, save_path: str | None = None,
                     trail_len: int = 60,
                     legend: bool = True, show_date: bool = True,
                     created: str | None = None, title: str | None = None,
-                    spring_width_by_stiffness: bool = False):
+                    spring_width_by_stiffness: bool = False,
+                    mass_size: float = 140.0,
+                    highlight: dict | None = None):
     """Animate the result of ``simulate_network``.
 
     ``legend`` draws a key explaining the on-screen elements (only the
@@ -646,6 +808,11 @@ def animate_network(result, save_path: str | None = None,
         of length ``trail_len`` frames.  Set ``False`` to disable.
     ``spring_width_by_stiffness`` : make stiffer finite-rest springs
         thicker, while colour continues to indicate strain.
+    ``mass_size`` : marker area of masses and chain tips (smaller for
+        scenes with many nodes).
+    ``highlight`` : optional ``{"chains": [...], "color": c, "label": s}``;
+        the tips of those chains are drawn in colour ``c`` and the legend
+        gets an entry ``s`` (e.g. a regular grid inside a random mesh).
     """
     chain_data = result["chains"]
     angles_list = result["angles"]
@@ -768,7 +935,13 @@ def animate_network(result, save_path: str | None = None,
         spring_segments.append(per)
         spring_pairs.append(pairs)
 
-    tips = ax.scatter([], [], s=140, color="crimson", zorder=5)
+    tips = ax.scatter([], [], s=mass_size, color="crimson", zorder=5)
+    highlighted = set(highlight["chains"]) if highlight else set()
+    tip_colors = ["crimson" if i not in highlighted else highlight["color"]
+                  for i, cd in enumerate(chain_data) if cd["N"] > 0 or cd["free_pivot"]]
+    if highlighted:
+        tips.set_facecolor(tip_colors)
+        tips.set_edgecolor(tip_colors)
     attach_dots = ax.scatter([], [], s=110, color="orange",
                              edgecolors="black", lw=1.0, zorder=6)
     free_pivot_dots = ax.scatter([], [], s=160, color="black",
@@ -963,6 +1136,9 @@ def animate_network(result, save_path: str | None = None,
                       else "chain tip" if has_links else "mass")
         handles.append(Line2D([0], [0], color="crimson", marker="o",
                               ls="none", ms=9, label=mass_label))
+        if highlighted:
+            handles.append(Line2D([0], [0], color=highlight["color"], marker="o",
+                                  ls="none", ms=9, label=highlight["label"]))
         if any_bobs:
             handles.append(Line2D([0], [0], color="crimson", marker="o",
                                   ls="none", ms=9, label="heavy bob"))
