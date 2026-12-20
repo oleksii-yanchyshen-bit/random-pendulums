@@ -10,7 +10,10 @@ Each post randomly selects one scene family:
 - 16.7% elastic rings moving in a horizontal plane.
 - 16.7% suspended spring meshes: ~100 random nodes with a regular grid inside
   (drawn in its own colour), hung from 4 supports on top, some of them moving.
-- 16.7% rings of chain pendulums joined by elastic springs.
+- 16.7% trampolines on pendulums: 10–14 chains around a circle hold a
+  prestressed spring membrane with random masses inside; 2–3 supports move.
+  The older ring of spring-coupled pendulums is still available with
+  `--scene pendulum_ring`.
 
 Sizes, masses, stiffness, initial motion and drives are sampled fresh.
 The family is chosen once per run, including retries. Draws are independent,
@@ -31,7 +34,7 @@ That writes `test.mp4` and prints the matching post caption. Remove
 `--no-post` always prevents posting, including when credentials are set
 in the environment.
 
-Use `--scene pendulum`, `ring`, `mesh` or `pendulum_ring` to choose a
+Use `--scene pendulum`, `ring`, `mesh`, `trampoline`, `pendulum_ring` or `net` to choose a
 family explicitly; `--scene random` is the default. For example:
 
 ```bash
@@ -93,7 +96,7 @@ MPLBACKEND=Agg python -m unittest discover -s tests -v
 
 - `generate_pendulum_simulation.py` — main script
 - `pendulum_system.py` — the simulator
-- `elastic_scenes.py` — shared elastic ring and mesh builders
+- `elastic_scenes.py` — shared elastic ring, mesh, net and trampoline builders
 - `elastic_previews.py` — local previews of the original three elastic examples
 - `pendulum_mesh_previews.py` — local previews of a mesh hung from two pendulums
   (experimental, not posted)

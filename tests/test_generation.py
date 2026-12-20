@@ -116,9 +116,9 @@ class GenerationTests(unittest.TestCase):
                     self.assertEqual(code, 0)
                     post.assert_not_called()
                     self.assertEqual(simulate.call_args.kwargs["g"],
-                                     0 if scene in ("ring", "net") else 9.8)
+                                     0 if scene in ("ring", "net", "trampoline") else 9.8)
                     self.assertEqual(simulate.call_args.kwargs["repulsion"] is not None,
-                                     scene in ("net", "mesh"))
+                                     scene in ("net", "mesh", "trampoline"))
                     self.assertIn(gen.SCENE_NAMES[scene], render.call_args.kwargs["title"])
                     self.assertEqual(render.call_args.kwargs["trails"], scene == "pendulum_ring")
         with patch.dict(os.environ, {"TG_TOKEN": "only-token", "TG_CHANNEL": ""}):

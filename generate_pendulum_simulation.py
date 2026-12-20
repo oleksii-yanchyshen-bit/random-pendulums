@@ -14,8 +14,10 @@ together — both ends of the bridge are tied to springs, so its pivot is
 itself a free, dynamical point in space.
 
 Half of daily runs use these classic networks; the rest are elastic
-rings, suspended meshes, or rings of spring-coupled pendulums.
-Random elastic nets (--scene net) are available but not yet drawn at random.
+rings, suspended meshes, or trampolines on pendulums (a spring membrane held
+by chains around a circle). Random elastic nets (--scene net) and the older
+rings of spring-coupled pendulums (--scene pendulum_ring) are available but
+not drawn at random.
 Without Telegram credentials, the script just writes an MP4 to disk.
 --no-post always keeps the result local, even with credentials set.
 
@@ -70,17 +72,20 @@ ENABLE_MULTIBOB_PENDULUMS = True  # occasional long chains with a few heavy
 
 
 # "net" is available with --scene net but is not drawn at random yet. Keep
-# new families last so earlier seeds still select the same family.
+# new families last so earlier seeds still select the same family. The
+# trampoline replaced pendulum_ring in the rotation: it takes over exactly the
+# seeds that used to draw pendulum_ring (still available with --scene).
 GRID_NODE_COLOR = "#7b3fa0"   # regular grid inside the suspended mesh
 
-SCENE_WEIGHTS = {"pendulum": 0.5, "ring": 1 / 6, "mesh": 1 / 6, "pendulum_ring": 1 / 6,
-                 "net": 0.0}
+SCENE_WEIGHTS = {"pendulum": 0.5, "ring": 1 / 6, "mesh": 1 / 6, "pendulum_ring": 0.0,
+                 "net": 0.0, "trampoline": 1 / 6}
 SCENE_NAMES = {
     "pendulum": "Chain pendulum network",
     "ring": "Elastic ring",
     "mesh": "Suspended elastic mesh",
     "pendulum_ring": "Pendulum ring",
     "net": "Elastic net",
+    "trampoline": "Trampoline on pendulums",
 }
 
 
@@ -105,8 +110,16 @@ def scene_title(scene: str, params: dict) -> str | None:
     detail = {"ring": f"{count} masses | horizontal plane",
               "mesh": f"{count} nodes | {_mesh_supports(params)}",
               "pendulum_ring": f"{count} chains | elastic connections",
-              "net": f"{count} masses | 2 moving supports, 1 fixed"}[scene]
+              "net": f"{count} masses | 2 moving supports, 1 fixed",
+              "trampoline": _trampoline_detail(params)}[scene]
     return f"{SCENE_NAMES[scene]}\n{detail}"
+
+
+def _trampoline_detail(params: dict) -> str:
+    chains = sum(c["N"] > 0 for c in params["chains"])
+    moving = sum("pivot_drive" in c for c in params["chains"])
+    return (f"{chains} chains, {len(params['chains']) - chains} masses | "
+            f"{moving} moving supports")
 
 
 def _mesh_supports(params: dict) -> str:
@@ -130,6 +143,12 @@ def build_caption(scene: str, params: dict, seed: int) -> str:
     extras_str = f" ({', '.join(extras)})" if extras else ""
     unit = ("masses" if scene in ("ring", "net") else "nodes" if scene == "mesh"
             else "chains")
+    if scene == "trampoline":
+        n_chains = sum(c["N"] > 0 for c in chains)
+        unit = f"chains + {len(chains) - n_chains} masses"
+        chains_shown = n_chains
+    else:
+        chains_shown = len(chains)
     if len(chains) == 1:
         unit = "mass" if unit == "masses" else unit[:-1]
     kappas = [s["kappa"] for s in springs]
@@ -138,9 +157,9 @@ def build_caption(scene: str, params: dict, seed: int) -> str:
     else:
         low, high = f"{min(kappas):.1f}", f"{max(kappas):.1f}"
         stiffness = low if low == high else f"{low}..{high}"
-    plane = "Horizontal plane (g=0)\n" if scene in ("ring", "net") else ""
+    plane = "Horizontal plane (g=0)\n" if scene in ("ring", "net", "trampoline") else ""
     return (f"{SCENE_NAMES[scene]}\n"
-            f"{len(chains)} {unit}{extras_str}, "
+            f"{chains_shown} {unit}{extras_str}, "
             f"{len(springs)} spring{'s' if len(springs) != 1 else ''}\n"
             f"{plane}d={params['d']:.4g}, κ={stiffness}\n"
             f"scene={scene}, seed={seed}")
@@ -151,6 +170,8 @@ def _node_style(params: dict) -> dict:
     style = {}
     if len(params["chains"]) > 50:
         style["mass_size"] = 55.0
+    elif len(params["chains"]) > 35:
+        style["mass_size"] = 80.0
     grid = [i for i, c in enumerate(params["chains"]) if c.get("grid")]
     if grid:
         style["highlight"] = {"chains": grid, "color": GRID_NODE_COLOR, "label": "grid node"}
@@ -546,7 +567,7 @@ def parse_args(argv=None) -> argparse.Namespace:
     p.add_argument("--seed", type=int, default=None, help="RNG seed")
     p.add_argument("--scene", choices=("random", *SCENE_WEIGHTS), default="random",
                    help="Scene family (default: 50%% classic, the rest split equally "
-                        "between ring, mesh and pendulum_ring; net only on request)")
+                        "between ring, mesh and trampoline; pendulum_ring and net only on request)")
     p.add_argument("--no-post", action="store_true",
                    help="Render locally without posting, even when Telegram credentials are set")
 
@@ -723,7 +744,7 @@ def main(argv=None) -> int:
     fig, _anim, actual_path = animate_network(
         chosen, save_path=out_path,
         fps=args.fps, dpi=args.dpi, figsize=args.figsize,
-        trails=ENABLE_TRAILS and not args.no_trails and scene not in ("ring", "mesh", "net"),
+        trails=ENABLE_TRAILS and not args.no_trails and scene not in ("ring", "mesh", "net", "trampoline"),
         energy_color=args.energy_color,
         legend=ENABLE_LEGEND and not args.no_legend,
         show_date=ENABLE_CREATION_DATE and not args.no_date,

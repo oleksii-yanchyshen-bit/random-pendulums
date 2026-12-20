@@ -82,10 +82,13 @@ class ScatterNetTests(unittest.TestCase):
 
     def test_existing_seeds_keep_their_family(self):
         old = {"pendulum": 0.5, "ring": 1 / 6, "mesh": 1 / 6, "pendulum_ring": 1 / 6}
+        # The trampoline took over pendulum_ring's share, and exactly its seeds.
+        renamed = {"pendulum_ring": "trampoline"}
         for seed in range(200):
             spawn = np.random.SeedSequence(seed).spawn(1)[0]
             expected = np.random.default_rng(spawn).choice(list(old), p=list(old.values()))
-            self.assertEqual(gen.select_scene(np.random.default_rng(spawn)), expected)
+            self.assertEqual(gen.select_scene(np.random.default_rng(spawn)),
+                             renamed.get(str(expected), expected))
 
     def test_cli_renders_net_without_trails_with_matching_caption(self):
         with patch.object(gen, "simulate_network", return_value={}) as simulate, \

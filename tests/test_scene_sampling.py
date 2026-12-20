@@ -27,10 +27,11 @@ class SceneSamplingTests(unittest.TestCase):
                 self.assertEqual(signature(a), signature(b))
                 self.assertNotEqual(signature(a), signature(c))
                 self.assertTrue(all(s["rest_length"] > 0 and s["kappa"] > 0 for s in a["springs"]))
-                self.assertLessEqual(sum(ch["N"] for ch in a["chains"]), 96)
+                self.assertLessEqual(sum(ch["N"] for ch in a["chains"]), 98)
                 # The suspended mesh has ~100 nodes; repulsion uses a neighbour
                 # list, so that stays fast.
-                self.assertLessEqual(len(a["chains"]), 120 if scene == "mesh" else 30)
+                self.assertLessEqual(len(a["chains"]),
+                                     {"mesh": 120, "trampoline": 50}.get(scene, 30))
                 for index in range(len(a["springs"])):
                     self.assertEqual(sum(c["spring"] == index for c in a["connections"]), 2)
 

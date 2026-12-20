@@ -411,5 +411,71 @@ def scatter_net_scene(rng: np.random.Generator | None = None, *, hole: bool | No
                 repulsion={"range": 0.35 * float(np.median(rest)), "stiffness": 80.0})
 
 
+# --------------------------------------------------------------------------- #
+# Trampoline on pendulums: chains around a circle hold a prestressed membrane #
+# --------------------------------------------------------------------------- #
+
+TRAMPOLINE_PRESTRESS = 0.92   # membrane springs start stretched by 1/0.92
+
+
+def trampoline_scene(rng: np.random.Generator | None = None, *, driven: int | None = None):
+    """A trampoline on pendulums, in a horizontal plane (g = 0).
+
+    Chains hang inward from pivots on a circle, at slightly uneven angles and
+    with different lengths. Their tips and randomly scattered free masses inside
+    are joined by a triangulated spring membrane. The springs start a little
+    stretched, so the membrane pulls the chains taut toward the centre. Two or
+    three pivots, spread evenly around the circle, move mostly along their
+    chains. Free masses repel springs they do not belong to.
+    """
+    rng = np.random.default_rng(0) if rng is None else rng
+    if driven is None:
+        driven = int(rng.integers(2, 4))
+    count, links = int(rng.integers(10, 15)), int(rng.integers(4, 8))
+    radius = rng.uniform(4.6, 5.4)
+    step = 2 * np.pi / count
+    theta = np.sort(np.arange(count) * step + rng.uniform(-0.25, 0.25, count) * step) \
+        + rng.uniform(0, 2 * np.pi)
+    reach = radius * rng.uniform(0.28, 0.4, count)
+    unit = np.column_stack([np.cos(theta), np.sin(theta)])
+    pivots = radius * unit
+    tips = (radius - reach)[:, None] * unit
+    inner = _scatter(rng, int(rng.integers(22, 34)), 0.0, (radius - reach).min() - 0.5, 0.75)
+    points = np.vstack([tips, inner])                 # tips first, then free masses
+    edges = _triangulated_edges(points, max_ratio=2.0)
+
+    link_mass, tip_mass = rng.uniform(0.03, 0.06), rng.uniform(0.4, 0.8)
+    chains = []
+    for i in range(count):
+        masses = np.full(links, link_mass)
+        masses[-1] = tip_mass
+        chains.append({"N": links, "pivot": pivots[i], "l": float(reach[i] / links),
+                       "alpha0": float(np.arctan2(-unit[i, 0], unit[i, 1])),  # inward
+                       "masses": masses})
+    inner_mass = np.exp(rng.uniform(np.log(0.3), np.log(2.0), len(inner)))
+    chains += [{"N": 0, "pivot": p, "pivot_mass": float(m)} for p, m in zip(inner, inner_mass)]
+
+    start = int(rng.integers(count))
+    for i in sorted({(start + k * count // driven) % count for k in range(driven)}):
+        tangent = np.array([-unit[i, 1], unit[i, 0]])
+        amplitude = rng.uniform(0.35, 0.7) * unit[i] + rng.uniform(0.0, 0.35) * tangent
+        freq = float(rng.uniform(0.3, 0.7))
+        chains[i]["pivot_drive"] = {      # starts at the pivot: sin(0) = sin(pi) = 0
+            "centre": tuple(pivots[i]), "amp": tuple(np.abs(amplitude)),
+            "freq": (freq, freq), "phase": tuple(np.where(amplitude < 0, np.pi, 0.0))}
+
+    kappa = rng.uniform(10, 20)
+    springs, connections = [], []
+    for a, b in edges:
+        rest = TRAMPOLINE_PRESTRESS * float(np.hypot(*(points[a] - points[b])))
+        springs.append({"kappa": float(kappa * rng.uniform(0.8, 1.2)), "rest_length": rest})
+        for node in (a, b):
+            connections.append({"chain": node, "joint": links if node < count else 0,
+                                "spring": len(springs) - 1})
+    rest = [s["rest_length"] for s in springs]
+    return dict(chains=chains, springs=springs, connections=connections, g=0.0, d=0.03,
+                repulsion={"range": 0.3 * float(np.median(rest)), "stiffness": 80.0})
+
+
 ELASTIC_SCENES = {"ring": ring_scene, "mesh": mesh_scene, "pendulum_ring": pendulum_ring_scene,
-                  "net": scatter_net_scene}
+                  "net": scatter_net_scene, "trampoline": trampoline_scene}
