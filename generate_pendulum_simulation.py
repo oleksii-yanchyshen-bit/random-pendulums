@@ -13,14 +13,14 @@ probability we also generate "bridge" chains connecting two springs
 together — both ends of the bridge are tied to springs, so its pivot is
 itself a free, dynamical point in space.
 
-Half of daily runs use these classic networks; the rest are elastic
+About one ordinary run in seven uses these classic networks; the rest are elastic
 rings, suspended meshes, or trampolines on pendulums (a spring membrane held
-by chains around a circle). Random elastic nets (--scene net) and the older
-rings of spring-coupled pendulums (--scene pendulum_ring) are available but
-not drawn at random.
+by chains around a circle). Random elastic nets (scattered masses,
+often around a hole) come up too. The older rings of spring-coupled pendulums
+(--scene pendulum_ring) are available but not drawn at random.
 
-Some days are special (see occasions.py): on string theorists' birthdays and
-from 24 December to 7 January a painted scene replaces the random one.
+Some days are special (see occasions.py): on string theorists' birthdays,
+eight festivals and from 24 December to 7 January a painted scene replaces the random one.
 Without Telegram credentials, the script just writes an MP4 to disk.
 --no-post always keeps the result local, even with credentials set.
 
@@ -78,14 +78,14 @@ ENABLE_MULTIBOB_PENDULUMS = True  # occasional long chains with a few heavy
                                   # triple / multi-bob pendulums
 
 
-# "net" is available with --scene net but is not drawn at random yet. Keep
-# new families last so earlier seeds still select the same family. The
-# trampoline replaced pendulum_ring in the rotation: it takes over exactly the
-# seeds that used to draw pendulum_ring (still available with --scene).
+# Shares of the scene families on ordinary days. pendulum_ring is available with
+# --scene only. Changing a share or the order changes which family a seed draws:
+# the shares date from December 2026, so repeating an older post needs the scene
+# from its caption as well as the seed.
 GRID_NODE_COLOR = "#7b3fa0"   # regular grid inside the suspended mesh
 
-SCENE_WEIGHTS = {"pendulum": 0.5, "ring": 1 / 6, "mesh": 1 / 6, "pendulum_ring": 0.0,
-                 "net": 0.0, "trampoline": 1 / 6}
+SCENE_WEIGHTS = {"pendulum": 0.15, "ring": 0.7 / 3, "mesh": 0.7 / 3, "pendulum_ring": 0.0,
+                 "net": 0.15, "trampoline": 0.7 / 3}
 SCENE_NAMES = {
     "pendulum": "Chain pendulum network",
     "ring": "Elastic ring",
@@ -105,6 +105,8 @@ def select_scene(rng: np.random.Generator, requested: str = "random") -> str:
 
 
 def select_for_occasion(rng: np.random.Generator, occasion: Occasion) -> str:
+    if occasion.kind == "festival":
+        return occasion.festival
     family = BIRTHDAY_SCENES if occasion.kind == "birthday" else HOLIDAY_SCENES
     names = list(family)
     if occasion.person and PEOPLE[occasion.person].died:
@@ -596,7 +598,7 @@ def parse_args(argv=None) -> argparse.Namespace:
     p.add_argument("--seed", type=int, default=None, help="RNG seed")
     p.add_argument("--scene", choices=("random", *SCENE_WEIGHTS, *PAINTED_SCENES), default="random",
                    help="Scene family (default: 50%% classic, the rest split equally "
-                        "between ring, mesh and trampoline; pendulum_ring and net only on request; "
+                        "between ring, mesh, net and trampoline; pendulum_ring only on request; "
                         "painted scenes on the days listed in occasions.py)")
     p.add_argument("--person", choices=tuple(PEOPLE), default=None,
                    help="Whose portrait to paint in a birthday scene")

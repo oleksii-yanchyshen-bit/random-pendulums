@@ -1,7 +1,8 @@
 """Days on which the bot posts a painted scene instead of a random network.
 
-Birthdays of string theorists get a portrait; 24 December - 7 January gets a
-holiday scene. All other days are ordinary. To add a person: an entry here, a
+Birthdays of string theorists get a portrait, eight festivals have a scene of
+their own, and 24 December - 7 January gets a holiday scene. All other days are
+ordinary. To add a person: an entry here, a
 look in ``portraits.LOOKS`` and formulas in ``painted_scenes.FORMULAS``.
 If someone listed here passes away, fill in ``died``: the greeting and the
 party hat then turn into a quiet "born on this day", without cake or pentagrams.
@@ -9,7 +10,7 @@ party hat then turn into a quiet "born on this day", without cake or pentagrams.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 
 
 @dataclass(frozen=True)
@@ -58,16 +59,41 @@ THEMES = {
 }
 
 
+def orthodox_easter(year: int) -> date:
+    """Easter Sunday by the Julian reckoning, as a Gregorian date (1900-2099)."""
+    d = (19 * (year % 19) + 15) % 30
+    e = (2 * (year % 4) + 4 * (year % 7) - d + 34) % 7
+    return date(year, 3, 22) + timedelta(d + e + 13)
+
+
+# Scene name -> (month, day) and greeting. Easter moves, so it has no fixed day.
+# When two occasions meet, a birthday wins, then Easter, then the fixed days.
+FESTIVALS = {
+    "pysanka": (None, "🥚 Happy Easter!"),
+    "valentine": ((2, 14), "💘 Happy Valentine's Day!"),
+    "pi_day": ((3, 14), "🥧 Happy Pi Day!"),
+    "shamrock": ((3, 17), "☘️ Happy St Patrick's Day!"),
+    "cosmos": ((4, 12), "🚀 Happy International Day of Human Space Flight!"),
+    "kupala": ((6, 23), "🔥 Happy Kupala Night!"),
+    "sunflower": ((8, 24), "🌻 Happy Independence Day, Ukraine!"),
+    "pumpkin": ((10, 31), "🎃 Happy Halloween!"),
+}
+
+
 @dataclass(frozen=True)
 class Occasion:
-    kind: str                    # "birthday" or "holiday"
+    kind: str                    # "birthday", "festival" or "holiday"
     person: str | None = None
+    festival: str | None = None
 
 
 def occasion_for(day: date) -> Occasion | None:
     for key, person in PEOPLE.items():
         if (person.born.month, person.born.day) == (day.month, day.day):
             return Occasion("birthday", key)
+    for name, (fixed, _) in FESTIVALS.items():
+        if day == (date(day.year, *fixed) if fixed else orthodox_easter(day.year)):
+            return Occasion("festival", festival=name)
     if (day.month, day.day) >= (12, 24) or (day.month, day.day) <= (1, 7):
         return Occasion("holiday")
     return None
@@ -77,6 +103,8 @@ def greeting(occasion: Occasion | None, person: str | None) -> str:
     """First lines of the caption, or an empty string."""
     if occasion and occasion.kind == "holiday":
         return "🎄 Happy holidays!\n"
+    if occasion and occasion.kind == "festival":
+        return FESTIVALS[occasion.festival][1] + "\n"
     if person is None:
         return ""
     p = PEOPLE[person]

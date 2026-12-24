@@ -75,20 +75,16 @@ class ScatterNetTests(unittest.TestCase):
         self.assertEqual(len(freqs), 1)
         self.assertTrue(np.isclose(modes[:5], freqs.pop()[0]).any())
 
-    def test_net_is_never_drawn_at_random_yet(self):
-        self.assertEqual(gen.SCENE_WEIGHTS["net"], 0)
-        rng = np.random.default_rng(11)
-        self.assertNotIn("net", {gen.select_scene(rng) for _ in range(3000)})
-
-    def test_existing_seeds_keep_their_family(self):
-        old = {"pendulum": 0.5, "ring": 1 / 6, "mesh": 1 / 6, "pendulum_ring": 1 / 6}
-        # The trampoline took over pendulum_ring's share, and exactly its seeds.
-        renamed = {"pendulum_ring": "trampoline"}
+    def test_seeds_keep_their_family(self):
+        # Frozen shares of December 2026: a change here breaks repeating posts by seed alone.
+        shares = {"pendulum": 0.15, "ring": 0.7 / 3, "mesh": 0.7 / 3, "net": 0.15, "trampoline": 0.7 / 3}
+        drawn = set()
         for seed in range(200):
             spawn = np.random.SeedSequence(seed).spawn(1)[0]
-            expected = np.random.default_rng(spawn).choice(list(old), p=list(old.values()))
-            self.assertEqual(gen.select_scene(np.random.default_rng(spawn)),
-                             renamed.get(str(expected), expected))
+            expected = np.random.default_rng(spawn).choice(list(shares), p=list(shares.values()))
+            self.assertEqual(gen.select_scene(np.random.default_rng(spawn)), expected)
+            drawn.add(str(expected))
+        self.assertEqual(drawn, set(shares))
 
     def test_cli_renders_net_without_trails_with_matching_caption(self):
         with patch.object(gen, "simulate_network", return_value={}) as simulate, \

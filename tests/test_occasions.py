@@ -9,8 +9,8 @@ from unittest.mock import patch
 import numpy as np
 
 import generate_pendulum_simulation as gen
-from occasions import PEOPLE, THEMES, Occasion, greeting, occasion_for
-from painted_scenes import (BIRTHDAY_SCENES, FORMULAS, GROUNDS, HOLIDAY_SCENES, PAINTED_SCENES,
+from occasions import FESTIVALS, PEOPLE, THEMES, Occasion, greeting, occasion_for, orthodox_easter
+from painted_scenes import (BIRTHDAY_SCENES, FESTIVAL_SCENES, FORMULAS, GROUNDS, HOLIDAY_SCENES, PAINTED_SCENES,
                             PAINTERS, Renderer, Stage)
 from painting import W, Paint, formula
 from pendulum_system import simulate_network
@@ -35,6 +35,22 @@ class CalendarTests(unittest.TestCase):
         days = [occasion_for(date(2027, 1, 1) + timedelta(n)) for n in range(365)]
         self.assertEqual(sum(o is not None and o.kind == "birthday" for o in days), len(PEOPLE))
         self.assertEqual(sum(o is not None and o.kind == "holiday" for o in days), 15)
+        self.assertEqual([o.festival for o in days if o and o.kind == "festival"],
+                         ["valentine", "pi_day", "shamrock", "cosmos", "pysanka", "kupala", "sunflower", "pumpkin"])
+
+    def test_orthodox_easter(self):
+        for day in (date(2024, 5, 5), date(2025, 4, 20), date(2026, 4, 12), date(2027, 5, 2), date(2028, 4, 16)):
+            self.assertEqual(orthodox_easter(day.year), day)
+            self.assertEqual(occasion_for(day).festival, "pysanka")   # in 2026 it meets 12 April
+        for year in range(2027, 2100):
+            self.assertEqual(orthodox_easter(year).weekday(), 6)
+
+    def test_every_festival_has_a_scene_and_a_greeting(self):
+        self.assertEqual(set(FESTIVALS), set(FESTIVAL_SCENES))
+        for name, (_, words) in FESTIVALS.items():
+            occasion = Occasion("festival", festival=name)
+            self.assertEqual(gen.select_for_occasion(np.random.default_rng(0), occasion), name)
+            self.assertEqual(greeting(occasion, None), words + "\n")
 
     def test_holiday_edges(self):
         for day, kind in (((12, 23), None), ((12, 24), "holiday"), ((1, 7), "holiday"), ((1, 8), None)):
@@ -145,6 +161,11 @@ class DailyChoiceTests(unittest.TestCase):
         self.assertIn(calls["painted"][0], HOLIDAY_SCENES)
         self.assertIsNone(calls["painted"][1]["person"])
         self.assertIn("Happy holidays", log)
+
+    def test_festival(self):
+        calls, log = self.run_main("--date", "2027-10-31")
+        self.assertEqual((calls["painted"][0], calls["painted"][1]["person"]), ("pumpkin", None))
+        self.assertIn("Happy Halloween", log)
 
     def test_ordinary_days_keep_their_seeds(self):
         calls, ordinary = self.run_main("--date", "2027-03-03")

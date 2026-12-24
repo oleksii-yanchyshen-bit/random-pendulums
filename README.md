@@ -6,11 +6,13 @@ Inspired by [robolamp/3_body_problem_bot](https://github.com/robolamp/3_body_pro
 
 Each post randomly selects one scene family:
 
-- 50% classic chain pendulums, including hubs, bridges and moving pivots.
-- 16.7% elastic rings moving in a horizontal plane.
-- 16.7% suspended spring meshes: ~100 random nodes with a regular grid inside
+- 15% classic chain pendulums, including hubs, bridges and moving pivots.
+- 15% random elastic nets: scattered masses, half of the time around a hole, on
+  two moving supports and a fixed one, in a horizontal plane.
+- 23.3% elastic rings moving in a horizontal plane.
+- 23.3% suspended spring meshes: ~100 random nodes with a regular grid inside
   (drawn in its own colour), hung from 4 supports on top, some of them moving.
-- 16.7% trampolines on pendulums: 10–14 chains around a circle hold a
+- 23.3% trampolines on pendulums: 10–14 chains around a circle hold a
   prestressed spring membrane with random masses inside; 2–3 supports move.
   The older ring of spring-coupled pendulums is still available with
   `--scene pendulum_ring`.
@@ -27,6 +29,7 @@ On some days a hand-painted scene replaces the random one (`occasions.py`):
 - Birthdays of 14 string theorists: a painted portrait inside one of ten
   elastic scenes: `strings`, `knot`, `stars`, `ufo`, `octopus`, `wormhole`, `branes`,
   `rose`, `balloon`, `stave`.
+- Eight festivals, each with a scene of its own (second table).
 - 24 December to 7 January: one of `tree`, `garland`, `sleigh`, `dance`, `puppet`.
 
 | Date | Person | Date | Person |
@@ -39,7 +42,20 @@ On some days a hand-painted scene replaces the random one (`occasions.py`):
 | 16 Jun | Leonard Susskind | 27 Sep | Alexander Polyakov |
 | 30 Jul | Andrew Strominger | 22 Nov | John Schwarz |
 
-The scene is drawn at random from the day's family. Half of the time a birthday
+| Date | Festival | Scene |
+| --- | --- | --- |
+| 14 Feb | Valentine's Day | `valentine` |
+| 14 Mar | Pi Day | `pi_day` |
+| 17 Mar | St Patrick's Day | `shamrock` |
+| 12 Apr | Day of Human Space Flight | `cosmos` |
+| Orthodox Easter (moves) | Easter | `pysanka` |
+| 23 Jun | Kupala Night | `kupala` |
+| 24 Aug | Independence Day of Ukraine | `sunflower` |
+| 31 Oct | Halloween | `pumpkin` |
+
+When two occasions meet, a birthday wins, then Easter, then the fixed days.
+
+Birthday and winter scenes are drawn at random from the day's family. Half of the time a birthday
 scene is taken from the person's own subject instead (`THEMES` in `occasions.py`):
 a wormhole for Susskind, D-branes for Polchinski, a knot for Witten. The day is taken in UTC.
 Preview any day, or any portrait, without posting:
