@@ -1,0 +1,179 @@
+import contextlib
+import io
+import os
+import tempfile
+import unittest
+from datetime import date, timedelta
+from unittest.mock import patch
+
+import numpy as np
+
+import generate_pendulum_simulation as gen
+from occasions import PEOPLE, THEMES, Occasion, greeting, occasion_for
+from painted_scenes import (BIRTHDAY_SCENES, FORMULAS, GROUNDS, HOLIDAY_SCENES, PAINTED_SCENES,
+                            PAINTERS, Renderer, Stage)
+from painting import W, Paint, formula
+from pendulum_system import simulate_network
+from portraits import PORTRAITS, portrait
+
+
+def simulate(name, seed=0, **options):
+    params = PAINTED_SCENES[name](np.random.default_rng(seed)).params()
+    scene = params.pop("painted")
+    return scene, simulate_network(**params, **options)
+
+
+class CalendarTests(unittest.TestCase):
+    def test_birthdays(self):
+        for key, person in PEOPLE.items():
+            with self.subTest(person=key):
+                self.assertEqual(occasion_for(person.born.replace(year=2027)), Occasion("birthday", key))
+        self.assertEqual(occasion_for(date(2027, 6, 16)).person, "susskind")
+        self.assertEqual(occasion_for(date(2027, 8, 26)).person, "witten")
+
+    def test_a_year_has_all_birthdays_and_two_holiday_weeks(self):
+        days = [occasion_for(date(2027, 1, 1) + timedelta(n)) for n in range(365)]
+        self.assertEqual(sum(o is not None and o.kind == "birthday" for o in days), len(PEOPLE))
+        self.assertEqual(sum(o is not None and o.kind == "holiday" for o in days), 15)
+
+    def test_holiday_edges(self):
+        for day, kind in (((12, 23), None), ((12, 24), "holiday"), ((1, 7), "holiday"), ((1, 8), None)):
+            found = occasion_for(date(2027, *day))
+            self.assertEqual(found and found.kind, kind)
+
+    def test_greetings(self):
+        text = {k: greeting(Occasion("birthday", k), k) for k in PEOPLE}
+        self.assertIn("Happy birthday, Leonard Susskind!\nBorn 16 June 1940.", text["susskind"])
+        self.assertIn("Born on this day: Joseph Polchinski (1954–2018)", text["polchinski"])
+        for key, person in PEOPLE.items():
+            self.assertEqual("Happy birthday" in text[key], person.died is None)
+
+    def test_everybody_can_be_painted(self):
+        self.assertEqual(set(PEOPLE), set(PORTRAITS))
+        self.assertEqual(set(PEOPLE), set(FORMULAS))
+        for key in PEOPLE:
+            with self.subTest(person=key):
+                paint = Paint(0)
+                portrait(paint, 500 + 500j, 90, .1, .2, .2 + 0j, 0, key)
+                for text in FORMULAS[key]:
+                    formula(paint, text, 500 + 500j, 40, np.zeros(3))
+                self.assertGreater(len(paint.L), 200)
+                self.assertTrue(all(np.isfinite(line).all() for line in paint.L))
+
+
+class PaintedSceneTests(unittest.TestCase):
+    def test_every_scene_has_a_painter_and_a_ground(self):
+        self.assertEqual(set(PAINTED_SCENES), set(PAINTERS))
+        self.assertEqual(set(PAINTED_SCENES), set(GROUNDS))
+        self.assertFalse(set(PAINTED_SCENES) & set(gen.SCENE_WEIGHTS))
+
+    def test_seeds_reproduce_and_vary(self):
+        for name, build in PAINTED_SCENES.items():
+            with self.subTest(scene=name):
+                a, b, c = (build(np.random.default_rng(s)) for s in (5, 5, 6))
+                same = lambda x, y: all(np.array_equal(x.vel[n], y.vel[n]) for n in x.vel) and x.kap == y.kap and str(x.pend) == str(y.pend)
+                self.assertTrue(same(a, b))
+                self.assertFalse(same(a, c))
+
+    def test_scenes_integrate_and_paint(self):
+        for name in PAINTED_SCENES:
+            with self.subTest(scene=name):
+                scene, result = simulate(name, t_max=.3, n_frames=4)
+                self.assertTrue(all(np.isfinite(p).all() for p in result["pivots"]))
+                person = "susskind" if name in BIRTHDAY_SCENES else None
+                stage = Stage(scene, result, person)
+                start = np.array([p @ [1, 1j] for p in scene.pts])
+                np.testing.assert_allclose(stage.node[:, 0], start, atol=1e-9)
+                frame = Renderer(name, scene, result, person, hat=True).frame(3)
+                self.assertEqual(frame.shape, (W, W, 3))
+                self.assertGreater(frame.std(), 20)
+
+
+class DailyChoiceTests(unittest.TestCase):
+    def run_main(self, *args):
+        """main() with the simulation and both renderers replaced by stubs."""
+        calls = {}
+
+        def painted(scene, *a, **k):
+            calls["painted"] = (scene, k)
+            return "test.mp4"
+
+        def network(*a, **k):
+            calls["network"] = k
+            return None, None, "test.mp4"
+
+        with patch.dict(os.environ, {"TG_TOKEN": "", "TG_CHANNEL": ""}), \
+             patch.object(gen, "simulate_network", return_value={}), \
+             patch.object(gen, "render_painted", side_effect=painted), \
+             patch.object(gen, "animate_network", side_effect=network), \
+             patch.object(gen, "greeting", wraps=greeting) as greet, \
+             self.assertLogs("pendulum-bot", "INFO") as logs:
+            self.assertEqual(gen.main(["--seed", "3", "-o", "test.mp4", *args]), 0)
+        calls["greeted"] = greet.called
+        return calls, "\n".join(logs.output)
+
+    def test_birthday_replaces_the_random_scene(self):
+        calls, log = self.run_main("--date", "2027-06-16")
+        scene, options = calls["painted"]
+        self.assertIn(scene, BIRTHDAY_SCENES)
+        self.assertEqual((options["person"], options["hat"]), ("susskind", True))
+        self.assertIn("Happy birthday, Leonard Susskind!", log)
+
+    def test_no_party_hat_for_the_deceased(self):
+        calls, log = self.run_main("--date", "2027-05-16")
+        self.assertFalse(calls["painted"][1]["hat"])
+        self.assertIn("Born on this day: Joseph Polchinski", log)
+
+    def test_themes(self):
+        self.assertLessEqual(set(THEMES), set(PEOPLE))
+        for person, scenes in THEMES.items():
+            self.assertLessEqual(set(scenes), set(BIRTHDAY_SCENES))
+            self.assertFalse(PEOPLE[person].died and "stars" in scenes)
+            drawn = [gen.select_for_occasion(np.random.default_rng(s), Occasion("birthday", person)) for s in range(200)]
+            share = np.mean([d in scenes for d in drawn])
+            self.assertTrue(.4 < share < .8, (person, share))
+            self.assertGreaterEqual(len(set(drawn)), 8)
+
+    def test_no_pentagrams_for_the_deceased(self):
+        for person, expected in (("polchinski", False), ("witten", True)):
+            drawn = {gen.select_for_occasion(np.random.default_rng(s), Occasion("birthday", person)) for s in range(60)}
+            self.assertEqual("stars" in drawn, expected)
+            self.assertGreaterEqual(len(drawn), 4)
+
+    def test_holidays(self):
+        calls, log = self.run_main("--date", "2026-12-31")
+        self.assertIn(calls["painted"][0], HOLIDAY_SCENES)
+        self.assertIsNone(calls["painted"][1]["person"])
+        self.assertIn("Happy holidays", log)
+
+    def test_ordinary_days_keep_their_seeds(self):
+        calls, ordinary = self.run_main("--date", "2027-03-03")
+        self.assertIn("network", calls)
+        self.assertFalse(calls["greeted"])
+        _, ignored = self.run_main("--date", "2027-06-16", "--no-occasions")
+        self.assertEqual(ordinary.split("Post caption:")[1].split("INFO")[0],
+                         ignored.split("Post caption:")[1].split("INFO")[0])
+
+    def test_explicit_person_and_scene(self):
+        calls, log = self.run_main("--date", "2027-06-16", "--person", "vafa", "--scene", "ufo")
+        self.assertEqual((calls["painted"][0], calls["painted"][1]["person"], calls["painted"][1]["hat"]), ("ufo", "vafa", False))
+        self.assertNotIn("Happy birthday", log)
+        calls, _ = self.run_main("--date", "2027-06-16", "--scene", "mesh")
+        self.assertIn("network", calls)
+        with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+            gen.parse_args(["--person", "vafa", "--scene", "mesh"])
+
+
+class PaintedVideoTests(unittest.TestCase):
+    @unittest.skipIf(gen.__dict__.get("render_painted") is None or __import__("shutil").which("ffmpeg") is None, "needs ffmpeg")
+    def test_writes_a_video(self):
+        from painted_scenes import render
+        scene, result = simulate("puppet", t_max=.1, n_frames=3)
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "x.mp4")
+            render("puppet", scene, result, path)
+            self.assertGreater(os.path.getsize(path), 1000)
+
+
+if __name__ == "__main__":
+    unittest.main()

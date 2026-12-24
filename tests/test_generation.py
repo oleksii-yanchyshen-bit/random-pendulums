@@ -21,6 +21,11 @@ class GenerationTests(unittest.TestCase):
         self.env = patch.dict(os.environ, {"TG_TOKEN": "", "TG_CHANNEL": ""})
         self.env.start()
         self.addCleanup(self.env.stop)
+        # An ordinary day: CI also runs on birthdays and holidays, when a
+        # random run would pick a painted scene (see test_occasions.py).
+        ordinary = patch.object(gen, "occasion_for", return_value=None)
+        ordinary.start()
+        self.addCleanup(ordinary.stop)
 
     def run_main(self, samples, outcomes, args):
         with patch.object(gen, "sample_parameters", side_effect=samples) as sample, \

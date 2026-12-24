@@ -20,6 +20,42 @@ The family is chosen once per run, including retries. Draws are independent,
 so consecutive posts can use the same family; these are long-run weights,
 not a fixed weekly schedule.
 
+## Birthdays and holidays
+
+On some days a hand-painted scene replaces the random one (`occasions.py`):
+
+- Birthdays of 14 string theorists: a painted portrait inside one of ten
+  elastic scenes: `strings`, `knot`, `stars`, `ufo`, `octopus`, `wormhole`, `branes`,
+  `rose`, `balloon`, `stave`.
+- 24 December to 7 January: one of `tree`, `garland`, `sleigh`, `dance`, `puppet`.
+
+| Date | Person | Date | Person |
+| --- | --- | --- | --- |
+| 18 Jan | Yoichiro Nambu | 1 Aug | Cumrun Vafa |
+| 9 Feb | Brian Greene | 26 Aug | Edward Witten |
+| 19 Feb | David Gross | 7 Sep | Gabriele Veneziano |
+| 16 May | Joseph Polchinski | 10 Sep | Juan Maldacena |
+| 22 May | Michael Green | 22 Sep | Nathan Seiberg |
+| 16 Jun | Leonard Susskind | 27 Sep | Alexander Polyakov |
+| 30 Jul | Andrew Strominger | 22 Nov | John Schwarz |
+
+The scene is drawn at random from the day's family. Half of the time a birthday
+scene is taken from the person's own subject instead (`THEMES` in `occasions.py`):
+a wormhole for Susskind, D-branes for Polchinski, a knot for Witten. The day is taken in UTC.
+Preview any day, or any portrait, without posting:
+
+```bash
+python generate_pendulum_simulation.py --date 2027-06-16 --no-post -V -o susskind.mp4
+python generate_pendulum_simulation.py --person vafa --scene ufo --no-post -V -o vafa.mp4
+```
+
+`--no-occasions` ignores the calendar. On a listed day `--seed` alone selects a
+painted scene, so repeat old posts with the `scene=` from their caption.
+Painted videos are 1080 x 1080 and need ffmpeg.
+
+If someone in the list passes away, fill in `died` in `occasions.py`: the
+greeting becomes "Born on this day", without the party hat, cake and pentagrams.
+
 ## Run locally
 
 ```bash
@@ -97,6 +133,9 @@ MPLBACKEND=Agg python -m unittest discover -s tests -v
 - `generate_pendulum_simulation.py` — main script
 - `pendulum_system.py` — the simulator
 - `elastic_scenes.py` — shared elastic ring, mesh, net and trampoline builders
+- `occasions.py` — the calendar of birthdays and holidays
+- `painted_scenes.py` — motion and drawing of the painted scenes
+- `portraits.py` — painted portraits, `painting.py` — brush strokes and small objects
 - `elastic_previews.py` — local previews of the original three elastic examples
 - `pendulum_mesh_previews.py` — local previews of a mesh hung from two pendulums
   (experimental, not posted)

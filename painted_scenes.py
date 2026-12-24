@@ -1,0 +1,2119 @@
+"""Painted elastic scenes for birthdays and winter holidays.
+
+Every scene is an ordinary network for ``pendulum_system.simulate_network``
+(point masses, springs, double pendulums). ``render`` then paints the motion
+with brush strokes instead of the usual diagram.
+"""
+
+from __future__ import annotations
+
+import subprocess
+
+import numpy as np
+from scipy.interpolate import CubicSpline
+
+from painting import (
+    BAND,
+    BLU,
+    BRN,
+    CC,
+    FACES,
+    GRN,
+    HOT,
+    INK,
+    LIL,
+    VIO,
+    LILC,
+    ORA,
+    PNK,
+    RED,
+    SMALL,
+    THINGS,
+    TUR,
+    W,
+    WHT,
+    YEL,
+    Canvas,
+    Paint,
+    band,
+    bauble,
+    boot,
+    cake,
+    cat,
+    col,
+    curve,
+    face,
+    fish,
+    formula,
+    ground,
+    head,
+    mushroom,
+    poly,
+    sausage,
+    spring,
+    telly,
+)
+from pendulum_system import _find_ffmpeg, _link_positions
+from portraits import LOOKS, party_hat, portrait
+
+FLESH = col("#e9a56b")
+BOIL = 5  # frames between two repaintings of the same brushwork
+
+
+def _unit(a):
+    return np.array([np.cos(a), np.sin(a)])
+
+
+class Scene:
+    """Point masses, springs between them and double pendulums hanging from them."""
+
+    def __init__(self, g=9.8, d=0.02, half=5.4, cy=0.0):
+        self.pts, self.size, self.mass, self.edges, self.kap, self.look = [], [], [], [], [], []
+        self.pend, self.drive, self.vel, self.tip = {}, {}, {}, []
+        self.g, self.d, self.rep = g, d, None
+        self.slack = {}  # look -> natural length / initial length
+        self.half, self.cy = half, cy  # the picture shows y in cy ± half
+
+    def node(self, p, size=0.1, mass=None):
+        self.pts.append(np.array(p, float))
+        self.size.append(size)
+        self.mass.append(2.6 * size**2 if mass is None else mass)
+        return len(self.pts) - 1
+
+    def edge(self, a, b, kappa, look="coil"):
+        self.edges.append((a, b))
+        self.kap.append(kappa)
+        self.look.append(look)
+
+    def pendulum(self, n, l, alpha, sizes, omega=0.0):
+        self.pend[n] = dict(l=l, alpha=alpha, sizes=sizes, omega=omega)
+
+    def bob(self, n, rng, l=0.55, w=2.5):
+        self.pendulum(
+            n, l * rng.uniform(0.85, 1.15), rng.uniform(-1.4, 1.4), (0.15, 0.24), rng.uniform(-w, w)
+        )
+
+    def rest(self):
+        return np.array([np.hypot(*(self.pts[a] - self.pts[b])) for a, b in self.edges])
+
+    def params(self):
+        """Arguments for simulate_network, plus this object under "painted"."""
+        chains, conns = [], []
+        for n, p in enumerate(self.pts):
+            c = {"N": 0}
+            if n in self.drive:
+                amp, freq, phase = (np.array(v, float) for v in self.drive[n])
+                c["free_pivot"] = False
+                c["pivot_drive"] = {
+                    "centre": tuple(p - amp * np.sin(phase)),
+                    "amp": tuple(amp),
+                    "freq": tuple(freq),
+                    "phase": tuple(phase),
+                }
+            else:
+                c.update(pivot=tuple(p), pivot_mass=float(self.mass[n]), free_pivot=True)
+                if n in self.vel:
+                    c["pivot_velocity0"] = tuple(map(float, self.vel[n]))
+            if n in self.pend:
+                q = self.pend[n]
+                c.update(
+                    N=len(q["sizes"]),
+                    l=float(q["l"]),
+                    alpha0=float(q["alpha"]),
+                    omega0=float(q["omega"]),
+                    masses=np.array([3.3 * z**2 for z in q["sizes"]]),
+                )
+            chains.append(c)
+        springs = [
+            {"kappa": float(k), "rest_length": float(l * self.slack.get(look, 1.0))}
+            for k, l, look in zip(self.kap, self.rest(), self.look)
+        ]
+        for i, pair in enumerate(self.edges):
+            conns += [{"chain": n, "joint": 0, "spring": i} for n in pair]
+        for a, b, k, l in self.tip:  # springs between two pendulum tips
+            springs.append({"kappa": float(k), "rest_length": float(l)})
+            conns += [{"chain": n, "joint": 2, "spring": len(springs) - 1} for n in (a, b)]
+        return dict(
+            chains=chains,
+            springs=springs,
+            connections=conns,
+            g=self.g,
+            d=self.d,
+            repulsion=self.rep,
+            painted=self,
+        )
+
+
+# --------------------------------------------------------------------------- #
+# Motion: birthday scenes                                                     #
+# --------------------------------------------------------------------------- #
+
+
+def _star(s, c, R, k, m, web=None):
+    c = np.array(c, float)
+    hub = s.node(c, 0.3, m * 1.6)
+    o = [s.node(c + R * _unit(np.pi / 2 + 2 * np.pi * i / 5), 0.2, m) for i in range(5)]
+    n = [
+        s.node(c + 0.382 * R * _unit(np.pi / 2 + 2 * np.pi * (i + 0.5) / 5), 0.1, m * 0.5)
+        for i in range(5)
+    ]
+    for i in range(5):
+        s.edge(o[i], n[i], k, "band")
+        s.edge(o[i], n[i - 1], k, "band")
+        s.edge(n[i], n[(i + 1) % 5], k * 1.4, "band")
+        s.edge(hub, n[i], k * 1.2, "spoke")
+        if web:
+            s.edge(o[i], o[(i + 1) % 5], web, "web")
+    return dict(c=hub, o=o, n=n)
+
+
+def strings(rng):
+    """Four closed strings ringing in different modes around the hero."""
+    s, k = Scene(g=5.0, d=0.008, half=5.3, cy=-0.15), 0.5 * rng.uniform(0.85, 1.25)
+    c = s.node((0, 0.2), 0.4, 2.0)
+    s.drive[c] = ((0.35, 0.3), (rng.uniform(0.4, 0.5), rng.uniform(0.7, 0.85)), (0, 0))
+    s.loops, n = [], 12
+    for j, (x, y, R) in enumerate(
+        ((-3.1, 2.55, 1.2), (3.1, 2.55, 1.2), (-3.1, -1.95, 1.15), (3.1, -1.95, 1.15))
+    ):
+        mode = int(rng.integers(2, 4))
+        th = np.pi / 2 + 2 * np.pi * np.arange(n) / n
+        L = [s.node(np.array([x, y]) + R * _unit(a), 0.1, 0.09) for a in th]
+        s.loops.append(L)
+        for i in range(n):
+            s.edge(L[i], L[(i + 1) % n], 170 * k, "loop")
+            s.edge(L[i], L[(i + 2) % n], 75 * k, "hide")
+            if i < 6:
+                s.edge(L[i], L[i + 6], 7 * k, "hide")
+            s.vel[L[i]] = 3.0 * np.cos(mode * th[i] + rng.uniform(0, 0.4) + j) * _unit(
+                th[i]
+            ) + 0.8 * (-1) ** j * _unit(th[i] + np.pi / 2)
+        for q in sorted(L, key=lambda q: np.hypot(*(s.pts[q] - s.pts[c])))[:2]:
+            s.edge(q, c, 22, "string")
+        if y > 0:
+            a = s.node((x * 1.05, 4.7), 0.15)
+            s.drive[a] = ((0.3, 0.15), (0.6 + 0.1 * j, 0.9), (j, 0))
+            s.edge(a, L[0], 60, "string")
+            s.bob(L[3 if x < 0 else 9], rng)
+        else:
+            s.edge(L[0], s.loops[j - 2][6], 60, "string")
+            for q in (4, 6, 8):
+                s.bob(L[q], rng)
+    return s
+
+
+def knot(rng):
+    """A trefoil of beads, spinning and breathing."""
+    s, k, n = Scene(g=2.5, d=0.006, half=5.85, cy=-0.1), 2.5 * rng.uniform(0.85, 1.2), 33
+    c = s.node((0, 0), 0.4, 2.0)
+    s.drive[c] = ((0.3, 0.3), (rng.uniform(0.45, 0.55), rng.uniform(0.65, 0.75)), (0, 0))
+    t, spin = 2 * np.pi * np.arange(n) / n, rng.choice((-1, 1)) * rng.uniform(0.9, 1.2)
+    r = 1.32 * (2 + 1.05 * np.cos(3 * t))
+    P = np.column_stack([r * np.cos(2 * t), r * np.sin(2 * t)])
+    s.z = np.sin(3 * t)  # height of the strand, for over and under
+    s.loop = L = [s.node(p, 0.1, 0.13) for p in P]
+    for i in range(n):
+        s.edge(L[i], L[(i + 1) % n], 260 * k, "loop")
+        s.edge(L[i], L[(i + 2) % n], 90 * k, "hide")
+        if i % 3 != 1:
+            s.edge(L[i], c, 14 * k, "string" if i % 3 == 0 else "hide")
+        a = np.arctan2(P[i, 1], P[i, 0])
+        s.vel[L[i]] = spin * np.array([-P[i, 1], P[i, 0]]) + 1.3 * np.cos(3 * a) * _unit(a)
+    for i in np.argsort(-r)[:9]:
+        s.bob(L[i], rng, 0.5)
+    return s
+
+
+def stars(rng):
+    """Pentagrams turning on the vertices of a pentagram."""
+    s, k = Scene(g=6.0, d=0.006, half=5.6, cy=-0.2), rng.uniform(0.85, 1.2)
+    A, spin = _star(s, (0, 0), 3.0, 330 * k, 0.25, 90 * k), rng.choice((-1, 1)) * rng.uniform(
+        0.9, 1.15
+    )
+    s.stars, turn = [A], lambda p: spin * np.array([-p[1], p[0]])
+    s.drive[A["c"]] = ((0.25, 0.25), (rng.uniform(0.45, 0.55), rng.uniform(0.65, 0.75)), (0, 0))
+    for i, v in enumerate(A["o"]):
+        p = s.pts[v]
+        a0 = np.arctan2(p[1], p[0])
+        o = [s.node(p + 1.12 * _unit(a0 + 2 * np.pi * j / 5), 0.1, 0.05) for j in range(5)]
+        n = [s.node(p + 0.43 * _unit(a0 + 2 * np.pi * (j + 0.5) / 5), 0.1, 0.05) for j in range(5)]
+        for j in range(5):
+            s.edge(o[j], n[j], 130 * k, "band")
+            s.edge(o[j], n[j - 1], 130 * k, "band")
+            s.edge(n[j], n[(j + 1) % 5], 130 * k, "band")
+            s.edge(v, n[j], 130 * k, "hide")
+            s.edge(o[j], o[(j + 1) % 5], 40 * k, "web")
+        for q in o + n:
+            d = s.pts[q] - p
+            s.vel[q] = turn(p) + 2.6 * (-1) ** i * np.array([-d[1], d[0]])
+        s.vel[v] = turn(p)
+        s.stars.append(dict(c=v, o=o, n=n))
+        for j in (0, 2):
+            s.bob(o[j], rng, 0.4)
+    for q in A["n"]:
+        s.vel[q] = turn(s.pts[q])
+    return s
+
+
+def ufo(rng):
+    """A saucer with six springy strings of loot."""
+    s, k = Scene(d=0.03, half=5.5, cy=0.2), 0.9 * rng.uniform(0.85, 1.25)
+    s.ship = [s.node((x, 3.3), 0.2) for x in np.linspace(-3.0, 3.0, 6)]
+    freq, s.lines = (rng.uniform(0.22, 0.3), rng.uniform(0.55, 0.67)), []
+    for a in s.ship:
+        s.drive[a] = ((0.6, 0.3), freq, (0, 0))
+    for j, a in enumerate(s.ship):
+        line = [a]
+        for i in range(3 + j % 2):
+            q = s.node(s.pts[a] + (0.1 * (j - 2.5) * (i + 1), -1.3 * (i + 1)), 0.15, 0.22)
+            s.edge(line[-1], q, 60 * k, "coil")
+            s.vel[q] = rng.uniform(-1.1, 1.1, 2)
+            line.append(q)
+        s.bob(line[-1], rng, 0.5)
+        s.lines.append(line)
+    for a, b in zip(s.lines, s.lines[1:]):
+        for i in (1, 3):
+            s.edge(a[i], b[i], 16 * k, "web")
+    return s
+
+
+def octopus(rng):
+    """Eight elastic tentacles around a driven body, in almost weightless water."""
+    s, k = Scene(g=2.2, d=0.03, half=5.3, cy=-0.2), 0.5 * rng.uniform(0.9, 1.4)
+    s.c = c = s.node((0, 0.8), 0.4, 2.0)
+    s.drive[c] = ((0.7, 0.6), (rng.uniform(0.33, 0.4), rng.uniform(0.65, 0.75)), (0, 0))
+    A = np.pi / 2 + np.pi * np.array([0.36, 0.55, 0.74, 0.91, 1.09, 1.26, 1.45, 1.64])
+    R, s.arms = [s.node(s.pts[c] + 1.05 * _unit(a), 0.1, 0.3) for a in A], []
+    for i in range(8):
+        s.edge(R[i], c, 500 * k, "hide")
+        s.edge(R[i], R[(i + 1) % 8], 400 * k, "hide")
+        s.edge(R[i], R[(i + 3) % 8], 200 * k, "hide")
+        arm, back, phase = [R[i]], c, rng.uniform(0, 6.28)
+        for j in range(6):
+            q = s.node(
+                s.pts[c] + (1.05 + 0.56 * (j + 1)) * _unit(A[i] + 0.05 * j * np.sign(i - 3.5)),
+                0.1,
+                0.14 - 0.012 * j,
+            )
+            s.edge(arm[-1], q, 150 * k, "coil")
+            s.edge(back, q, 60 * k, "hide")
+            s.vel[q] = 1.1 * (j + 1) ** 0.8 * np.sin(1.3 * j + phase) * _unit(A[i] + np.pi / 2)
+            back = arm[-1]
+            arm.append(q)
+        s.arms.append(arm)
+        s.bob(arm[-1], rng, 0.35, 1.5)
+    return s
+
+
+def wormhole(rng):
+    """An elastic Einstein-Rosen bridge: a net pinched into a throat."""
+    s, k = Scene(g=1.5, d=0.02, half=5.4), rng.uniform(0.85, 1.25)
+    X, V = np.linspace(-4.4, 4.4, 11), np.linspace(-1, 1, 5)
+    s.grid = G = [[s.node((x, (0.5 + 0.135 * x * x) * v), 0.1, 0.08) for v in V] for x in X]
+    phase, freq = rng.uniform(0, 6.28), rng.uniform(0.4, 0.55)
+    for i, column in enumerate(G):
+        for j, n in enumerate(column):
+            if j < 4:
+                s.edge(n, column[j + 1], 90 * k, "net")
+            if i < 10:
+                s.edge(n, G[i + 1][j], 120 * k, "net")
+                for m in (j - 1, j + 1):
+                    if 0 <= m < 5:
+                        s.edge(n, G[i + 1][m], 35 * k, "hide")
+            s.vel[n] = (
+                0,
+                2.0 * V[j] * np.sin(1.4 * X[i] + phase) + 0.8 * np.sin(0.7 * X[i] + phase),
+            )
+    for i, j in ((0, 0), (0, 4), (10, 0), (10, 4)):
+        s.drive[G[i][j]] = ((0.15, 0.4), (freq, 1.4 * freq), (i, j))
+    for i in (1, 3, 4, 6, 7, 9):
+        s.bob(G[i][0], rng, 0.5)
+    return s
+
+
+def branes(rng):
+    """Two elastic D-branes with open strings stretched between them."""
+    s, k = Scene(g=3.0, d=0.012, half=5.4), rng.uniform(0.85, 1.25)
+    c = s.node((0, 0.3), 0.4, 2.0)
+    s.drive[c] = ((0.35, 0.3), (rng.uniform(0.4, 0.5), rng.uniform(0.65, 0.8)), (0, 0))
+    Y, s.sheets, s.open = np.linspace(4.5, -4.5, 11), [], []
+    for side in (-1, 1):
+        a = [s.node((side * 3.1, y), 0.1, 0.16) for y in Y]
+        b = [s.node((side * 3.8, y + 0.45), 0.1, 0.16) for y in Y]
+        mode, amp = int(rng.integers(2, 5)), rng.uniform(1.8, 2.8)
+        for i in range(11):
+            s.edge(a[i], b[i], 260 * k, "hide")
+            for q in (a, b):
+                s.vel[q[i]] = (amp * np.sin(mode * np.pi * i / 10), 0)
+                if i < 10:
+                    s.edge(q[i], q[i + 1], 300 * k, "sheet")
+            if i < 10:
+                s.edge(a[i], b[i + 1], 160 * k, "hide")
+        for q in (a[0], b[0], a[-1], b[-1]):
+            s.drive[q] = ((0.2, 0.1), (rng.uniform(0.5, 0.7), 0.8), (side, 0))
+        s.sheets.append((a, b))
+        for i in (4, 6):
+            s.edge(a[i], c, 24, "string")
+    left, right = s.sheets[0][0], s.sheets[1][0]
+    for i, j in ((1, 2), (3, 1), (7, 8), (9, 8)):  # open strings, ending on different branes
+        A, B = s.pts[left[i]], s.pts[right[j]]
+        inner = [s.node(A + (B - A) * u, 0.1, 0.1) for u in (0.2, 0.4, 0.6, 0.8)]
+        line = [left[i], *inner, right[j]]
+        for n, m in zip(line, line[1:]):
+            s.edge(n, m, 70 * k, "open")
+        for n in inner:
+            s.vel[n] = (0, rng.uniform(-2, 2))
+        s.open.append(line)
+    for line in s.open[2:]:
+        s.bob(line[2], rng, 0.5)
+        s.bob(line[4], rng, 0.5)
+    s.bob(s.open[0][3], rng, 0.45)
+    return s
+
+
+def rose(rng):
+    """A six-petalled rosette, after the usual pictures of a Calabi-Yau section."""
+    s, k = Scene(g=3.0, d=0.008, half=5.6, cy=-0.1), rng.uniform(0.9, 1.3)
+    c, spin = s.node((0, 0), 0.4, 2.0), rng.choice((-1, 1)) * rng.uniform(0.8, 1.1)
+    s.drive[c] = ((0.25, 0.25), (rng.uniform(0.45, 0.55), rng.uniform(0.65, 0.75)), (0, 0))
+    s.petals, n, u = [], 10, 2 * np.pi * np.arange(10) / 10
+    for i in range(6):
+        a = np.pi / 2 + i * np.pi / 3
+        P = [
+            (2.45 - 1.65 * np.cos(q)) * _unit(a)
+            + 1.0 * np.sin(q) * (1 - 0.25 * np.cos(q)) * _unit(a + np.pi / 2)
+            for q in u
+        ]
+        L = [s.node(p, 0.1, 0.09) for p in P]
+        for j in range(n):
+            s.edge(L[j], L[(j + 1) % n], 260 * k, "loop")
+            s.edge(L[j], L[(j + 2) % n], 110 * k, "hide")
+            s.vel[L[j]] = spin * np.array([-P[j][1], P[j][0]]) + 1.4 * (-1) ** i * np.cos(
+                u[j]
+            ) * _unit(a)
+        for j in range(1, 5):
+            s.edge(L[j], L[n - j], 45 * k, "rule")  # rulings across the petal
+        for j in (0, 1, 9):
+            s.edge(c, L[j], 420 * k, "hide")
+        s.bob(L[5], rng, 0.5)
+        s.petals.append(L)
+    for i in range(6):
+        s.edge(s.petals[i][3], s.petals[(i + 1) % 6][7], 40 * k, "web")
+    return s
+
+
+def balloon(rng):
+    """A hot-air balloon with an elastic envelope; the basket hangs on springs."""
+    s, k, n = Scene(g=4.0, d=0.02, half=5.6, cy=0.1), rng.uniform(0.85, 1.25), 14
+    c = s.node((0, 2.5), 0.4, 2.0)
+    s.c, s.hull = c, []
+    s.drive[c] = ((0.8, 0.4), (rng.uniform(0.3, 0.38), rng.uniform(0.6, 0.75)), (0, 0))
+    mode, phase = int(rng.integers(2, 4)), rng.uniform(0, 6.28)
+    for i in range(n):
+        a = np.pi / 2 + 2 * np.pi * i / n
+        q = s.node(s.pts[c] + 2.25 * _unit(a), 0.1, 0.13)
+        s.vel[q] = 2.6 * np.cos(mode * a + phase) * _unit(a)
+        s.hull.append(q)
+        s.edge(c, q, 55 * k, "hide")
+    for i, q in enumerate(s.hull):
+        s.edge(q, s.hull[(i + 1) % n], 200 * k, "hull")
+        s.edge(q, s.hull[(i + 2) % n], 110 * k, "hide")
+    s.basket = B = [
+        s.node(p, 0.1, 0.3) for p in ((-0.9, -1.9), (0.9, -1.9), (0.7, -3.0), (-0.7, -3.0))
+    ]
+    for i, j in ((0, 1), (1, 2), (2, 3), (3, 0), (0, 2), (1, 3)):
+        s.edge(B[i], B[j], 700, "hide")
+    for q, b in ((s.hull[5], B[0]), (s.hull[6], B[0]), (s.hull[8], B[1]), (s.hull[9], B[1])):
+        s.edge(q, b, 45 * k, "string")
+    swing = rng.uniform(-1.5, 1.5)
+    for b in B:
+        s.vel[b] = (swing, 0)
+    for q in (s.hull[3], s.hull[4], s.hull[10], s.hull[11], B[2], B[3]):
+        s.bob(q, rng, 0.55)
+    return s
+
+
+def stave(rng):
+    """Six taut strings ringing in their harmonics, with notes riding on them."""
+    s, k, n = Scene(g=1.0, d=0.006, half=5.4), rng.uniform(0.85, 1.2), 15
+    s.slack = {"wire": 0.93}  # the wires are stretched from the start
+    c = s.node((0, 0), 0.4, 2.0)
+    s.drive[c] = ((0.5, 0.25), (rng.uniform(0.4, 0.5), rng.uniform(0.7, 0.85)), (0, 0))
+    s.wires = []
+    for j, y in enumerate((3.7, 2.8, 1.9, -1.8, -2.7, -3.6)):
+        u = np.linspace(0, 1, n)
+        L = [s.node((-4.9 + 9.8 * v, y), 0.1, 0.09) for v in u]
+        amp, mode = rng.uniform(2.0, 3.2) * rng.choice((-1, 1)), j % 4 + 1
+        for a, b in zip(L, L[1:]):
+            s.edge(a, b, 330 * k, "wire")
+        for q, v in zip(L, u):
+            s.vel[q] = (0, amp * np.sin(mode * np.pi * v))
+        for q in (L[0], L[-1]):
+            s.drive[q] = ((0.05, 0.12), (0.5, rng.uniform(0.8, 1.3)), (0, j))
+        s.wires.append(L)
+    for q in (s.wires[2][5], s.wires[2][9], s.wires[3][5], s.wires[3][9]):
+        s.edge(q, c, 14, "string")
+    for j, i in ((2, 2), (2, 12), (3, 3), (4, 8), (5, 5), (5, 11)):
+        s.bob(s.wires[j][i], rng, 0.42)
+    return s
+
+
+# --------------------------------------------------------------------------- #
+# Motion: holiday scenes                                                      #
+# --------------------------------------------------------------------------- #
+
+
+def tree(rng):
+    """A Christmas tree built as a mobile of four swinging tiers."""
+    s, k = Scene(half=6.4, cy=-0.45), 0.45 * rng.uniform(0.9, 1.35)
+    apex, prev = np.array([0, 4.6]), None
+    for w, h, n in ((1.05, 1.0, 2), (1.6, 1.2, 2), (2.2, 1.4, 4), (2.8, 1.5, 4)):
+        idx = {
+            (i, j): s.node(
+                apex + [w * (2 * j - i) / n, -h * i / n],
+                0.2 if i == n else 0.36 if prev is None and i == 0 else 0.17,
+            )
+            for i in range(n + 1)
+            for j in range(i + 1)
+        }
+        for (i, j), a in idx.items():
+            for b in ((i, j + 1), (i + 1, j), (i + 1, j + 1)):
+                if b in idx:
+                    s.edge(a, idx[b], 700 * k)
+        if prev is None:
+            s.drive[idx[0, 0]] = (
+                (0.5, 0.2),
+                (rng.uniform(0.55, 0.68), rng.uniform(0.8, 1.0)),
+                (0, 0),
+            )
+        else:
+            s.edge(prev, idx[0, 0], 1600, "rod")
+        for q in (0, n):
+            s.pendulum(idx[n, q], rng.uniform(0.38, 0.55), rng.uniform(-1, 1), (0.17, 0.25))
+        prev, base = idx[n, n // 2], apex + [0, -h]
+        apex = base + [0, -0.28]
+    s.edge(prev, s.node(base + [0, -0.45], 0.42), 1600, "rod")
+    swing = rng.choice((-1, 1)) * rng.uniform(0.55, 0.8)
+    for n, p in enumerate(s.pts):
+        s.vel[n] = (swing * (4.6 - p[1]), 0)
+    return s
+
+
+def garland(rng):
+    """Three elastic garlands with ornaments on double pendulums."""
+    s, n = Scene(half=5.5, cy=-0.35), 18
+    k = GARLAND_K * rng.uniform(0.9, 1.25)
+    for r, (y, sag) in enumerate(((4.0, 1.0), (1.7, 1.1), (-0.6, 1.0))):
+        u = np.linspace(-1, 1, n + 1)
+        ids = [
+            s.node((4.7 * v, y - sag * (1 - v * v)), 0.13 if abs(v) < 1 else 0.22, 0.07) for v in u
+        ]
+        for a, b in zip(ids, ids[1:]):
+            s.edge(a, b, 330 * k)
+        for end, phase in ((0, 0), (-1, np.pi)):
+            f = rng.uniform(0.6, 1.0)
+            s.drive[ids[end]] = ((0.15, 0.55), (f, f), (0, phase))
+        for i in ((3, 7, 11, 15) if r % 2 == 0 else (2, 6, 9, 12, 16)):
+            s.pendulum(
+                ids[i],
+                rng.uniform(0.4, 0.6),
+                rng.uniform(-1.6, 1.6),
+                (0.16, rng.uniform(0.25, 0.34)),
+                rng.uniform(-4, 4),
+            )
+    return s
+
+
+def sleigh(rng):
+    """Three galloping deer and a sleigh; every leg is a double pendulum."""
+    s, f = Scene(d=0.03, half=5.4, cy=0.2), rng.uniform(0.45, 0.55)
+
+    def add(origin, spec):
+        return {k: s.node(np.array(origin) + v[:2], *v[2:]) for k, v in spec.items()}
+
+    def tie(ids, pairs, kappa=420, look="coil"):
+        for pair in pairs.split():
+            a, b = pair.split("-")
+            s.edge(ids[a], ids[b], kappa, look)
+
+    def gallop(*ids):  # a wave travelling along the team
+        for n in ids:
+            lag = -0.55 * s.pts[n][0]
+            s.drive[n] = ((0.1, 0.5), (f, f), (lag, lag))
+
+    s.deer = []
+    for m, x in enumerate((-0.55, 1.6, 3.75)):
+        d = add(
+            (x, 1.1),
+            dict(
+                D=(0, 0.3, 0.2),
+                R=(-0.5, 0.24, 0.2),
+                C=(0.42, 0.26, 0.2),
+                a=(-0.52, -0.14, 0.16),
+                b=(-0.2, -0.17, 0.17),
+                c=(0.16, -0.17, 0.17),
+                e=(0.44, -0.12, 0.16),
+                N=(0.66, 0.68, 0.16, 0.05),
+                H=(0.98, 0.92, 0.19, 0.05),
+                O=(1.25, 0.8, 0.1, 0.025),
+                A=(0.62, 1.5, 0.1, 0.025),
+                B=(1.08, 1.55, 0.1, 0.025),
+                T=(-0.8, 0.4, 0.1, 0.025),
+            ),
+        )
+        tie(d, "R-D D-C R-a a-b b-c c-e C-e R-b D-b D-c C-c T-R T-a T-D")
+        tie(d, "C-N D-N N-H C-H D-H H-O N-O", 3000)
+        tie(d, "H-A H-B N-A N-B A-B", 1200)
+        gallop(d["R"], d["C"])
+        for q in "abce":
+            s.pendulum(d[q], 0.36, rng.uniform(-1.2, 1.2), (0.09, 0.11), rng.uniform(-6, 6))
+        s.deer.append(d)
+    s.sled = q = add(
+        (-3.0, 0.9),
+        dict(
+            P=(0, 0.42, 0.2),
+            u=(-0.95, 0.75, 0.22),
+            v=(-0.5, 0.4, 0.2),
+            w=(0.5, 0.36, 0.2),
+            y=(0.95, 0.6, 0.2),
+            z=(1.15, 0.95, 0.16),
+            f=(-0.85, 0, 0.2),
+            g=(-0.3, -0.08, 0.2),
+            h=(0.3, -0.08, 0.2),
+            i=(0.8, 0.08, 0.2),
+            j=(-0.95, -0.5, 0.1),
+            k=(-0.2, -0.52, 0.1),
+            l=(0.55, -0.5, 0.1),
+            m=(1.2, -0.28, 0.1),
+            s=(-0.12, 0.88, 0.3, 0.1),
+            t=(-0.05, 1.3, 0.2, 0.05),
+            o=(-0.12, 1.66, 0.2, 0.03),
+        ),
+    )
+    tie(
+        q,
+        "u-v v-P P-w w-y y-z u-f v-f v-g P-g P-h w-h w-i y-i f-g g-h h-i z-w u-P z-i v-s P-s w-s s-t v-t w-t t-o "
+        "s-o w-o v-o f-j g-j g-k h-k h-l i-l i-m y-m j-k k-l l-m",
+    )
+    gallop(q["v"], q["w"])
+    for a, b in (
+        (q["y"], s.deer[0]["R"]),
+        (s.deer[0]["C"], s.deer[1]["R"]),
+        (s.deer[1]["C"], s.deer[2]["R"]),
+    ):
+        s.edge(a, b, 6, "rein")
+    s.pendulum(q["u"], 0.5, rng.uniform(-1.6, -0.6), (0.24, 0.2, 0.27), -2)
+    s.pendulum(q["f"], 0.45, rng.uniform(-1.2, -0.3), (0.2, 0.25), 3)
+    return s
+
+
+def dance(rng):
+    """A ring of heads on springs, spinning around a big one."""
+    s, k, n, R = Scene(d=0.01, half=5.0), 2.3 * rng.uniform(0.85, 1.2), 8, 2.55
+    spin = rng.choice((-1, 1)) * rng.uniform(1.3, 1.6)
+    c = s.node((0, 0), 0.4)
+    s.drive[c] = ((0.3, 0.3), (rng.uniform(0.45, 0.55), rng.uniform(0.65, 0.75)), (0, 0))
+    ring = [s.node(R * _unit(np.pi / 2 + 2 * np.pi * i / n), 0.3, 0.4) for i in range(n)]
+    for i, q in enumerate(ring):
+        s.edge(c, q, 42 * k, "spoke")
+        s.edge(q, ring[(i + 1) % n], 60 * k, "web")
+        s.pendulum(q, rng.uniform(0.5, 0.62), rng.uniform(-1.5, 1.5), (0.16, 0.24))
+        p = s.pts[q]
+        s.vel[q] = spin * np.array([-p[1], p[0]]) + 1.8 * (-1) ** i / R * p
+    s.rep = {"range": 0.3, "stiffness": 200.0}
+    return s
+
+
+def puppet(rng):
+    """A marionette with an accordion: the head is on springs, limbs are double pendulums."""
+    s, f = Scene(d=0.03, half=5.0, cy=0.6), rng.uniform(0.5, 0.6)
+    s.names = q = {
+        k: s.node((x, y), 0.2, m)
+        for k, x, y, m in (
+            ("TL", -1.5, 4.7, 1),
+            ("TR", 1.5, 4.7, 1),
+            ("SL", -0.95, 1.1, 0.3),
+            ("SR", 0.95, 1.1, 0.3),
+            ("HL", -0.6, -0.75, 0.35),
+            ("HR", 0.6, -0.75, 0.35),
+            ("M", 0, 0.2, 0.3),
+            ("H", 0, 2.35, 0.55),
+        )
+    }
+    s.drive[q["TL"]] = ((0.45, 0.5), (f, f * 1.31), (0, 0))
+    s.drive[q["TR"]] = ((0.45, 0.5), (f, f * 1.31), (0, np.pi))
+    for pairs, kappa, look in (
+        ("TL-SL TR-SR", 48, "string"),
+        ("SL-SR SL-HL SR-HR HL-HR SL-M SR-M HL-M HR-M", 260, "body"),
+        ("H-SL H-SR", 75, "neck"),
+        ("H-M", 45, "neck"),
+    ):
+        for pair in pairs.split():
+            a, b = pair.split("-")
+            s.edge(q[a], q[b], kappa, look)
+    s.pendulum(q["SL"], 0.82, rng.uniform(-0.9, -0.6), (0.16, 0.2))
+    s.pendulum(q["SR"], 0.82, rng.uniform(0.6, 0.9), (0.16, 0.2))
+    s.pendulum(q["HL"], 0.85, rng.uniform(-1.2, -0.6), (0.22, 0.3), -3)
+    s.pendulum(q["HR"], 0.85, rng.uniform(0.6, 1.2), (0.22, 0.3), 3)
+    s.tip = [(q["SL"], q["SR"], 26, 1.35)]
+    return s
+
+
+GARLAND_K = 0.5
+BIRTHDAY_SCENES = {
+    "strings": strings,
+    "knot": knot,
+    "stars": stars,
+    "ufo": ufo,
+    "octopus": octopus,
+    "wormhole": wormhole,
+    "branes": branes,
+    "rose": rose,
+    "balloon": balloon,
+    "stave": stave,
+}
+HOLIDAY_SCENES = {
+    "tree": tree,
+    "garland": garland,
+    "sleigh": sleigh,
+    "dance": dance,
+    "puppet": puppet,
+}
+PAINTED_SCENES = {**BIRTHDAY_SCENES, **HOLIDAY_SCENES}
+
+# Four formulas per person; the first is the long one.
+FORMULAS = dict(
+    witten=(
+        r"$Z=\int\!\mathcal{D}A\;e^{\,ikCS(A)}$",
+        r"$\mathrm{Tr}\,(-1)^F$",
+        r"$\{Q,\bar{Q}\}=2H$",
+        r"$\chi=2-2g$",
+    ),
+    susskind=(r"$S=A/4G$", r"$ER=EPR$", r"$C=V/G\ell$", r"$S\leq A/4G$"),
+    maldacena=(
+        r"$Z_{CFT}=Z_{grav}$",
+        r"$AdS_5\times S^5$",
+        r"$\lambda\leq 2\pi T/\hbar$",
+        r"$ER=EPR$",
+    ),
+    polchinski=(r"$T_p\sim 1/g_s$", r"$\partial_\tau X=0$", r"$\beta^G_{\mu\nu}=0$", r"$Dp$"),
+    schwarz=(r"$T=1/2\pi\alpha'$", r"$SO(32)$", r"$n=496$", r"$D=10$"),
+    green=(r"$I_{12}=X_4X_8$", r"$SO(32)$", r"$n=496$", r"$D=10$"),
+    veneziano=(
+        r"$A=B(-\alpha(s),-\alpha(t))$",
+        r"$\Gamma(-\alpha(s))$",
+        r"$\alpha(s)=\alpha_0+\alpha's$",
+        r"$J=\alpha'M^2$",
+    ),
+    vafa=(r"$y^2=x^3+fx+g$", r"$S=A/4$", r"$|\nabla V|\geq cV$", r"$D=12$"),
+    strominger=(
+        r"$S=2\pi\sqrt{Q_1Q_5n}$",
+        r"$S=A/4$",
+        r"$h^{1,1}\leftrightarrow h^{2,1}$",
+        r"$c_1=0$",
+    ),
+    gross=(r"$\alpha_s(Q)\to 0$", r"$\beta(g)<0$", r"$E_8\times E_8$", r"$D=10$"),
+    seiberg=(
+        r"$\tilde{N}_c=N_f-N_c$",
+        r"$\tau\to -1/\tau$",
+        r"$[x,y]=i\theta$",
+        r"$u=\mathrm{Tr}\,\phi^2$",
+    ),
+    greene=(r"$h^{1,1}\leftrightarrow h^{2,1}$", r"$R\to 1/R$", r"$c_1=0$", r"$D=10$"),
+    polyakov=(
+        r"$S=\int\!\sqrt{h}\;h^{ab}\partial_aX\,\partial_bX$",
+        r"$c=26$",
+        r"$\langle W(C)\rangle$",
+        r"$e^{2\phi}$",
+    ),
+    nambu=(
+        r"$S=-T\int\!\sqrt{-\det\gamma}$",
+        r"$J=\alpha'M^2$",
+        r"$\langle\bar\psi\psi\rangle\neq 0$",
+        r"$SU(3)$",
+    ),
+)
+
+# --------------------------------------------------------------------------- #
+# Painting                                                                    #
+# --------------------------------------------------------------------------- #
+
+#            edge colours, middle colours, ground colours, horizon, radius of the middle
+GROUNDS = {
+    "wormhole": (
+        ["#1a1238", "#2a1a52", "#141a44"],
+        ["#3a2a78", "#2c3a8a", "#52308a", "#243070"],
+        ["#1a1238"],
+        -2,
+        0.95,
+    ),
+    "branes": (
+        ["#c9442e", "#b8383a", "#d9603a"],
+        ["#f2b05a", "#f6c979", "#eea04e", "#f3bb8a"],
+        ["#8c4a24"],
+        -2,
+        0.95,
+    ),
+    "rose": (
+        ["#3a2a63", "#4c2f7a", "#2c2458"],
+        ["#f3e2a0", "#efd07c", "#f6ecc0", "#e8c890"],
+        ["#3a2a63"],
+        -2,
+        0.84,
+    ),
+    "balloon": (
+        ["#6fb4e6", "#5aa2dc", "#86c4ee"],
+        ["#8fcaf0", "#a8d8f4", "#7cbce8", "#bce2f6"],
+        ["#5aa040", "#74b04a", "#3f8a3a", "#a8bf4a"],
+        -0.74,
+        0.95,
+    ),
+    "stave": (
+        ["#8f2430", "#b23a2a", "#6e1f3c"],
+        ["#f3e6c4", "#eedcb0", "#f7edd2", "#ead2a4"],
+        ["#8c4a24"],
+        -2,
+        1.12,
+    ),
+    "knot": (
+        ["#2a8c8c", "#1f6f86", "#3aa38f"],
+        ["#f0a3b4", "#e98aa6", "#f4bfa6", "#ea9cc0"],
+        ["#7a3f8c", "#5f2f7a"],
+        -2,
+        0.93,
+    ),
+    "ufo": (
+        ["#1c1a4a", "#2a2266", "#141c44", "#3a2370"],
+        ["#33307c", "#262a6a", "#402a7c"],
+        ["#3f8a3a", "#2f6f34", "#5aa040", "#88b048"],
+        -0.74,
+        0.75,
+    ),
+    "octopus": (
+        ["#0f4a6a", "#13607c", "#0c3a5c"],
+        ["#1f8a96", "#2a9ea0", "#187a8e", "#3aaea4"],
+        ["#d9b46a", "#c79a52", "#e6c884"],
+        -0.8,
+        0.9,
+    ),
+    "tree": (
+        ["#22306b", "#2b4b8c", "#3a2a63", "#1f5a7a"],
+        ["#4a5fa8", "#6a5aa0", "#3f7fa6", "#5b6fc0", "#3b4a8c"],
+        ["#dfe6e8", "#bcd0de", "#e9dccb"],
+        -0.7,
+        0.85,
+    ),
+    "dance": (
+        ["#8f2430", "#b23a2a", "#6e1f3c", "#a8482c"],
+        ["#8fb04a", "#c2c24e", "#6f9f4f", "#d6c95c", "#7fae6a"],
+        ["#8c4a24"],
+        -2,
+        0.88,
+    ),
+    "garland": (
+        ["#d66a7c", "#c9506a", "#e08a86"],
+        ["#f0c9a0", "#e9b3a0", "#f3d9a4", "#e6a890"],
+        ["#5a7f4a", "#3f6a55", "#79954a"],
+        -0.8,
+        1.0,
+    ),
+    "sleigh": (
+        ["#d9608a", "#b0509a", "#e07a6a", "#7a4aa0"],
+        ["#f0a060", "#ee8a70", "#f3c070", "#e57a90"],
+        ["#cfdbe6"],
+        -2,
+        0.72,
+    ),
+    "puppet": (
+        ["#8c1c24", "#6d1420", "#a82a2c", "#7a1a34"],
+        ["#e0a040", "#d98a3a", "#e9bd58", "#cf7a3c"],
+        ["#6d4a2a", "#8c6234", "#53361f"],
+        -0.66,
+        0.8,
+    ),
+    "strings": (
+        ["#17403a", "#1f5248", "#123834", "#245c4a"],
+        ["#2a6a58", "#235a4e", "#31785f", "#1f4f4a"],
+        ["#6d3b22", "#8c4a24", "#4c2a3a"],
+        -0.9,
+        1.02,
+    ),
+    "stars": (
+        ["#a9bdf0", "#93a8e4", "#b9c8f4"],
+        ["#c9b4ea", "#a9bdf0", "#bda6e2", "#d6c2ee"],
+        ["#f2d21a"],
+        -2,
+        0.98,
+    ),
+}
+
+
+class Stage:
+    """Simulated motion in canvas pixels plus the brush helpers all scenes share."""
+
+    def __init__(self, scene, result, person=None, hat=False):
+        self.s, self.person, self.hat = scene, person, hat
+        self.px = W / (2 * scene.half)
+        pos = [
+            _link_positions(a, c["l"], p) if c["N"] else (p[:1], p[1:2])
+            for c, a, p in zip(result["chains"], result["angles"], result["pivots"])
+        ]
+        joints = [np.asarray(x) + 1j * np.asarray(y) for x, y in pos]
+        self.node = np.array([z[0] for z in joints])
+        self.T = self.node.shape[1]
+        self.pend = list(scene.pend)
+        self.J = {n: joints[n] for n in self.pend}
+        self.tips = np.array([joints[n][-1] for n in self.pend])
+        self.fine = [
+            CubicSpline(np.arange(self.T), z)(np.arange(4 * self.T - 3) / 4) for z in self.tips
+        ]
+        self.rest = scene.rest() * self.px
+        rb = np.random.default_rng(8)
+        self.sx, self.sy, self.sp = (
+            rb.uniform(0, W, 70),
+            rb.uniform(0, W, 70),
+            rb.uniform(0.4, 1.2, 70),
+        )
+
+    def Z(self, z):
+        return (z - 1j * self.s.cy) * self.px + (1 + 1j) * W / 2
+
+    def unit(self, n, f, j=-1):
+        d = self.J[n][j, f] - self.J[n][j - 1, f]
+        return d / (abs(d) + 1e-9)
+
+    def look(self, z, f):
+        """Eyes follow the nearest pendulum tip."""
+        d = self.tips[np.abs(self.tips[:, f] - z).argmin(), f] - z
+        return d / (abs(d) + 0.3)
+
+    def strain(self, k, f):
+        a, b = self.s.edges[k]
+        return abs(self.node[a, f] - self.node[b, f]) * self.px / self.rest[k] - 1
+
+    def springs(self, p, f, look, w, coils, amp, colour):
+        for k, (a, b) in enumerate(self.s.edges):
+            if self.s.look[k] == look:
+                c = colour[k % len(colour)] if isinstance(colour, list) else colour
+                spring(
+                    p,
+                    self.Z(self.node[a, f]),
+                    self.Z(self.node[b, f]),
+                    self.rest[k],
+                    w,
+                    coils,
+                    amp,
+                    c,
+                )
+
+    def smears(self, p, f, w=11, n=84):
+        for i, path in enumerate(self.fine):
+            z = self.Z(path[max(0, 4 * f - n) : 4 * f + 1])
+            for q in range(0, len(z) - 12, 12):
+                p.stroke(z[q : q + 15 : 2], 3 + w * q / n, CC[i % 8], dry=0.65, a=0.3 + 0.5 * q / n)
+
+    def rods(self, p, n, f, w=5.5, colour=INK):
+        z = self.Z(self.J[n][:, f])
+        for a, b in zip(z, z[1:]):
+            p.line(a, b, w, colour, n=5, dry=0)
+
+    def things(self, p, f, r, first=0):
+        """Assorted objects on the pendulums; a cake comes first when hats are on."""
+        kit = THINGS + SMALL
+        for i, n in enumerate(self.pend):
+            self.rods(p, n, f)
+            bauble(p, self.Z(self.J[n][1, f]), 10, CC[(i + 2) % 8], WHT)
+        for i, n in enumerate(self.pend):
+            draw = cake if i == 0 and self.hat else kit[(i + first) % len(kit)]
+            draw(p, self.Z(self.J[n][2, f]), self.unit(n, f), CC[(3 * i) % 8], r * self.px)
+
+    def commas(self, p, t, colour, n=70):
+        for x, y, s in zip(self.sx[:n], self.sy[:n], self.sp):
+            p.stroke(
+                x + 1j * y + 9 * s * np.exp(1j * (np.linspace(2.7, 5.6, 7) + s)),
+                4.2,
+                colour,
+                dry=0.1,
+            )
+
+    def snow(self, p, t, wind):
+        for x, y, v in zip(self.sx[:60], self.sy, self.sp):
+            c, r = (x - wind * v * t) % W + 1j * ((y - 75 * v * t) % W), 4 + 5 * v
+            for a in (0, 1.05, 2.1):
+                p.line(c - r * np.exp(1j * (a + v)), c + r * np.exp(1j * (a + v)), 3.4, WHT, n=3)
+
+    def formulas(self, p, t, slots, colours, w=4.2):
+        for k, (i, x, y, size) in enumerate(slots):
+            text = FORMULAS[self.person][i]
+            z = W * x + 1j * (W * y + 7 * np.sin(1.6 * t + k))
+            formula(p, text, z, size, colours[k % len(colours)], 0.05 * np.sin(1.1 * t + 2 * k), w)
+
+    def hero(self, p, c, r, rot, t, look, body=False, speed=4.1):
+        portrait(p, c, r, rot, 0.13 + 0.10 * np.sin(speed * t), look, t, self.person, body)
+        if self.hat:
+            top = LOOKS.get(self.person, {}).get("top", 1.42)
+            party_hat(p, c, r, rot, t, top - 0.12)
+
+
+def _loop(st, p, L, f, w, colour):
+    """A closed string: one smooth thick stroke through its beads."""
+    z = st.Z(st.node[L, f])
+    m = len(z)
+    path = CubicSpline(np.arange(m + 1), np.append(z, z[0]), bc_type="periodic")(
+        np.linspace(0, m, 5 * m + 1)
+    )
+    p.stroke(path, w * 1.55, INK, dry=0)
+    p.stroke(path, w, colour, dry=0.03)
+    p.stroke(path + w * 0.2 * (1j - 0.5), w * 0.2, np.ones(3), dry=0.4)
+
+
+def _loop_gap(st, L, f):
+    """Mouth opening from the mean stretch of a loop."""
+    ring = [k for k, (a, b) in enumerate(st.s.edges) if st.s.look[k] == "loop" and a in L]
+    return 0.16 + 0.9 * np.mean([st.strain(k, f) for k in ring])
+
+
+def _candles(p, t, xs):
+    for k, (x, h, w, c) in enumerate(xs):
+        for y in np.arange(8, h, 13):
+            p.line(
+                x - w / 2 + 1j * (y - 5),
+                x + w / 2 + 1j * (y + 4),
+                15,
+                c * (0.8 if y < h / 2 else 1),
+                n=5,
+                dry=0.1,
+            )
+        p.stroke(
+            [
+                x - w / 2 - 5j,
+                x - w / 2 + 3 + 0.5j * h,
+                x - w / 2 + 1j * h,
+                x + 1j * (h + 5),
+                x + w / 2 + 1j * (h - 4),
+                x + w / 2 - 2 + 0.5j * h,
+                x + w / 2 - 5j,
+            ],
+            5,
+            INK,
+            dry=0.03,
+            wob=1,
+        )
+        hh = 58 * (1 + 0.16 * np.sin(11 * t + 2 * k) + 0.1 * np.sin(17 * t + 5 * k))
+        lean = 7 * np.sin(6 * t + 1.7 * k)
+        y0 = h + 10
+        for s_, c_ in ((1, RED), (0.72, ORA), (0.42, YEL)):
+            p.stroke(
+                [
+                    x + 1j * y0,
+                    x - 3 + 1j * (y0 + 0.3 * hh * s_),
+                    x + 0.5 * lean + 1j * (y0 + 0.65 * hh * s_),
+                    x + lean * s_ + 1j * (y0 + hh * s_),
+                ],
+                34 * s_,
+                c_,
+                dry=0.1,
+                taper=0.92,
+            )
+
+
+def paint_strings(st, p, f, t):
+    st.formulas(
+        p,
+        t,
+        ((0, 0.5, 0.955, 46), (1, 0.5, 0.84, 46), (2, 0.5, 0.175, 42), (3, 0.5, 0.075, 44)),
+        [WHT, YEL, PNK],
+    )
+    st.smears(p, f)
+    st.springs(p, f, "string", 4.5, 9, 11, WHT)
+    for j, L in enumerate(st.s.loops):
+        _loop(st, p, L, f, 13, [RED, YEL, TUR, ORA][j])
+        c = st.node[L, f].mean()
+        for i, n in enumerate(L):
+            bauble(p, st.Z(st.node[n, f]), 11, CC[(i + j) % 8], WHT)
+        if j < 2:
+            face(
+                p,
+                st.Z(c),
+                0.60 * st.px,
+                0.25 * np.sin(2 * t + j),
+                _loop_gap(st, L, f),
+                j * 2 + 1,
+                st.look(c, f),
+                t,
+            )
+        else:
+            (cat if j == 2 else telly)(
+                p, st.Z(c), np.exp(1j * (-np.pi / 2 + 0.2 * np.sin(2.3 * t + j))), ORA, 0.55 * st.px
+            )
+    st.things(p, f, 0.30, 1)
+    c = st.node[0, f]
+    st.hero(p, st.Z(c), 1.18 * st.px, 0.10 * np.sin(1.7 * t), t, st.look(c, f), True)
+
+
+def paint_knot(st, p, f, t):
+    st.commas(p, t, WHT, 60)
+    st.formulas(
+        p,
+        t,
+        ((0, 0.27, 0.955, 42), (1, 0.86, 0.95, 42), (2, 0.13, 0.05, 40), (3, 0.84, 0.05, 42)),
+        [INK],
+        4.6,
+    )
+    st.smears(p, f)
+    st.springs(p, f, "string", 4, 10, 10, YEL)
+    L = st.s.loop
+    n = len(L)
+    z = st.Z(st.node[L, f])
+    cs = CubicSpline(np.arange(n + 1), np.append(z, z[0]), bc_type="periodic")
+    hs = CubicSpline(np.arange(n + 1), np.append(st.s.z, st.s.z[0]), bc_type="periodic")
+    c = st.node[0, f]
+    order = np.argsort(
+        [hs(i + 0.5) for i in range(n)]
+    )  # paint the strands from the lowest to the highest
+    for i in order:
+        q = cs(np.linspace(i - 0.28, i + 1.28, 14))
+        p.stroke(q, 47, INK, dry=0)
+        p.stroke(
+            cs(np.linspace(i - 0.36, i + 1.36, 14)),
+            34,
+            [RED, YEL, TUR, ORA, LIL, GRN][(i // 3) % 6],
+            dry=0.02,
+        )
+        p.stroke(q + 9 * (1j - 0.4), 6, np.ones(3), dry=0.3)
+    for i in np.argsort(st.s.z):
+        if i % 3 == 0:
+            face(
+                p,
+                z[i],
+                0.30 * st.px,
+                0.2 * np.sin(2 * t + i),
+                0.2 + 0.13 * np.sin(4 * t + i),
+                i // 3,
+                st.look(st.node[L[i], f], f),
+                t,
+            )
+    st.things(p, f, 0.33, 0)
+    st.hero(p, st.Z(c), st.px, 0.14 * np.sin(1.9 * t), t, st.look(c, f))
+
+
+def paint_stars(st, p, f, t):
+    st.commas(p, t, np.ones(3), 70)
+    c = st.Z(st.node[0, f])
+    for r_, w in ((5.15, 10), (4.72, 6)):
+        p.ring(st.Z(0j), r_ * st.px, w, INK, wob=0.006, turns=1.03)
+    for k in range(66):
+        a = 2 * np.pi * k / 66 - 0.1 * t
+        p.line(
+            st.Z(0j) + 4.76 * st.px * np.exp(1j * a),
+            st.Z(0j) + 5.1 * st.px * np.exp(1j * (a + 0.03)),
+            5 if k % 6 else 14,
+            INK if k % 6 else HOT,
+            n=4,
+            dry=0,
+        )
+    st.smears(p, f)
+    st.springs(p, f, "web", 3.6, 5, 8, BAND)
+    for si, one in enumerate(st.s.stars):
+        o, n = one["o"], one["n"]
+        PZ = lambda i: st.Z(st.node[i, f])
+        w = 19 if si == 0 else 9
+        for i in range(5):
+            band(
+                p,
+                [PZ(o[i]), PZ(n[i]), PZ(n[(i + 1) % 5]), PZ(o[(i + 2) % 5])],
+                w,
+                [LILC, col("#9fb4ee"), PNK, BAND, WHT][(i + si) % 5],
+            )
+    st.things(p, f, 0.27, 3)
+    for si, one in enumerate(st.s.stars[1:]):
+        for i, m in enumerate(one["o"]):
+            r_ = 9
+            p.blob(st.Z(st.node[m, f]), r_, CC[(i + si) % 8], w=7)
+            p.ring(st.Z(st.node[m, f]), r_, 3.5, INK)
+        q = st.node[one["c"], f]
+        (
+            head
+            if si % 2 == 0
+            else lambda p, c, r, a, g, l, i, t: face(p, c, r * 1.15, a, g, i, l, t)
+        )(
+            p,
+            st.Z(q),
+            0.43 * st.px,
+            0.3 * np.sin(2 * t + si),
+            0.18 + 0.12 * np.sin(3.7 * t + si),
+            st.look(q, f),
+            si,
+            t,
+        )
+    st.hero(p, c, 0.92 * st.px, 0.12 * np.sin(1.8 * t), t, st.look(st.node[0, f], f))
+
+
+def paint_ufo(st, p, f, t):
+    for x, y, s in zip(st.sx, st.sy, st.sp):
+        if y > 200:
+            z = x + 1j * y
+            r_ = 5 + 5 * s * abs(np.sin(2 * t * s + x))
+            p.line(z - r_, z + r_, 3.6, YEL if s > 0.8 else WHT, n=3)
+            p.line(z - 1j * r_, z + 1j * r_, 3.6, WHT, n=3)
+    q = 905 + 930j
+    p.blob(q, 62, YEL, w=26)
+    p.ring(q, 62, 7, INK)
+    face(p, q, 46, 0.1 * np.sin(t), 0.2 + 0.1 * np.sin(3 * t), 1, st.look(3 + 3j, f), t)
+    a, b = st.Z(st.node[st.s.ship[0], f]), st.Z(st.node[st.s.ship[-1], f])
+    m = (a + b) / 2
+    for k in range(15):
+        x = np.linspace(-1, 1, 15)[k]
+        p.line(
+            m + 250 * x,
+            540 + 520 * x + 60j + (m.real - 540) * 0.3,
+            26,
+            BAND if k % 2 else WHT,
+            n=14,
+            dry=0.5,
+            a=0.20 + 0.06 * np.sin(5 * t + k),
+        )
+    for k in range(7):
+        x = 60 + 160 * k
+        [p.line(x - 40 + d + 60j, x - 40 + d + 118j, 11, WHT, n=4) for d in (0, 28, 56)]
+        p.line(x - 48 + 95j, x + 30 + 97j, 9, WHT, n=5)  # a crooked fence
+    st.smears(p, f)
+    st.springs(p, f, "web", 3.4, 9, 9, PNK)
+    st.springs(p, f, "coil", 5, 7, 12, [YEL, WHT, TUR])
+    for j, line in enumerate(st.s.lines):
+        for i, n in enumerate(line[1:]):
+            z = st.node[n, f]
+            d = st.node[n, f] - st.node[line[i], f]
+            u = d / abs(d)
+            if (i + j) % 2:
+                face(
+                    p,
+                    st.Z(z),
+                    0.34 * st.px,
+                    0.5 * (np.angle(u) + np.pi / 2),
+                    0.2 + 0.13 * np.sin(4 * t + i + 2 * j),
+                    i + j,
+                    st.look(z, f),
+                    t,
+                )
+            else:
+                THINGS[(2 * i + 3 * j + 1) % 9](p, st.Z(z), u, CC[(i + 3 * j) % 8], 0.36 * st.px)
+    st.things(p, f, 0.38, 7)
+    up = (b - a) / abs(b - a)
+    X = lambda x, y: m + st.px * up * (x + 1j * y)
+    g = np.linspace(0, np.pi, 18)
+    poly(p, list(X(1.75 * np.cos(g), 0.3 + 1.55 * np.sin(g))), 34, col("#bfe6ea"), 7)
+    st.hero(
+        p,
+        X(0, 1.0),
+        0.55 * st.px,
+        np.angle(up) + 0.1 * np.sin(2 * t),
+        t,
+        st.look(st.node[st.s.ship[2], f], f),
+    )
+    g = np.linspace(0, 6.1, 26)
+    poly(p, X(3.9 * np.cos(g), 0.02 + 0.55 * np.sin(g)), 30, LIL, 8, np.angle(up))
+    p.stroke(
+        X(np.linspace(-3.2, 3.2, 20), 0.33 - 0.02 * np.linspace(-3.2, 3.2, 20) ** 2),
+        9,
+        PNK,
+        dry=0.2,
+    )
+    for k in range(9):
+        x = np.linspace(-3.3, 3.3, 9)[k]
+        q = X(x, -0.05 - 0.22 * (1 - (x / 3.9) ** 2))
+        p.blob(q, 15, YEL if (k + int(6 * t)) % 3 else RED, w=11)
+        p.ring(q, 15, 4.5, INK)
+
+
+def paint_octopus(st, p, f, t):
+    for x, y, s in zip(st.sx[:46], st.sy, st.sp):
+        z = x + 8 * np.sin(3 * t * s + x) + 1j * ((y + 90 * s * t) % W)
+        p.ring(z, 6 + 9 * s, 3.6, WHT)
+        p.line(z + 3 * (1j - 1), z + 5 * (1j - 0.2), 3, WHT, n=3)
+    for k in range(5):
+        z = (
+            (150 * k * 1.7 + 70 * (1 + 0.3 * k) * t * (-1) ** k) % (W + 200)
+            - 100
+            + 1j * (150 + 190 * k + 14 * np.sin(2 * t + k))
+        )
+        fish(p, z, (-1) ** k + 0j, CC[(3 * k + 5) % 8], 40)
+    for x in range(30, W, 95):
+        p.stroke(
+            x
+            + 14 * np.sin(np.linspace(0, 5, 10) + 2 * t + x)
+            + 1j * np.linspace(10, 110 + 40 * np.sin(x), 10),
+            13,
+            GRN * 0.8,
+            dry=0.1,
+            taper=0.7,
+        )
+    st.smears(p, f)
+    for j, A in enumerate(st.s.arms):
+        z = curve(list(st.Z(st.node[[st.s.c] + A, f])), 60)
+        w = np.linspace(50, 17, 60)
+        for g_c, ex in ((INK, 12), (ORA if j % 2 else col("#e8562a"), 0)):
+            for q in range(0, 56, 4):
+                p.stroke(z[q : q + 7], w[q] + ex, g_c, dry=0, jit=0.03)
+    st.springs(p, f, "coil", 4.2, 4, 9, YEL)
+    for j, A in enumerate(st.s.arms):
+        for i, n in enumerate(A[1:]):
+            r_ = 13 - 1.1 * i
+            p.blob(st.Z(st.node[n, f]), r_, PNK, w=8)
+            p.ring(st.Z(st.node[n, f]), r_, 3.6, INK)
+            p.blob(st.Z(st.node[n, f]), 3, INK, w=4)
+    st.things(p, f, 0.42, 0)
+    c = st.Z(st.node[st.s.c, f])
+    X = lambda x, y: c + st.px * (x + 1j * y) * np.exp(0.08j * np.sin(2 * t))
+    poly(
+        p,
+        curve(
+            [
+                X(-1.0, -0.7),
+                X(-1.25, 0.2),
+                X(-1.35, 1.2),
+                X(-0.7, 2.1),
+                X(0.1, 2.3),
+                X(0.9, 2.0),
+                X(1.4, 1.1),
+                X(1.25, 0.2),
+                X(1.0, -0.7),
+                X(0, -1.0),
+                X(-1.0, -0.7),
+            ],
+            44,
+        ),
+        38,
+        col("#e8562a"),
+        8,
+        0.3,
+    )
+    for x, y, r_ in ((-0.7, 1.75, 0.16), (0.2, 2.0, 0.13), (0.85, 1.6, 0.18), (-1.05, 0.9, 0.1)):
+        p.blob(X(x, y), r_ * st.px, YEL, w=10)
+    st.hero(p, X(0, 0.45), 1.02 * st.px, 0.08 * np.sin(2 * t), t, st.look(st.node[st.s.c, f], f))
+    st.formulas(p, t, ((1, 0.15, 0.95, 40), (2, 0.82, 0.95, 40)), [WHT])
+
+
+def paint_tree(st, p, f, t):
+    st.snow(p, t, 12)
+    r = p.r
+    for k, ((a, b), lk) in enumerate(
+        zip(st.s.edges, st.s.look)
+    ):  # fir branches: brush marks hanging from every spring
+        if lk != "coil":
+            continue
+        A_, B_ = st.Z(st.node[a, f]), st.Z(st.node[b, f])
+        sw = 0.5 * np.sin(2 * t + k)
+        for u in (0.12, 0.32, 0.52, 0.72, 0.92):
+            o = A_ + (B_ - A_) * u
+            d = (o.real - st.Z(st.node[0, f]).real) / 420
+            L = r.uniform(30, 48)
+            p.stroke(
+                [o, o + L * (0.35 * d + 0.05 * sw - 0.5j), o + L * (d + 0.12 * sw - 1j)],
+                r.uniform(13, 20),
+                [GRN * 0.55, GRN * 0.8, TUR * 0.6, GRN * 1.05][(k + int(u * 9)) % 4],
+                dry=0.35,
+            )
+    for k, (a, b) in enumerate(st.s.edges):
+        if st.s.look[k] == "coil":
+            spring(p, st.Z(st.node[a, f]), st.Z(st.node[b, f]), st.rest[k], 3.4, 4, 8, YEL)
+        else:
+            p.line(st.Z(st.node[a, f]), st.Z(st.node[b, f]), 9, BRN * 0.7, n=5)
+    for n in range(1, len(st.node) - 1):
+        bauble(p, st.Z(st.node[n, f]), st.s.size[n] * st.px * 0.95, CC[(n * 5) % 8], WHT)
+    q = st.Z(st.node[len(st.node) - 1, f])
+    up = st.Z(st.node[st.s.edges[-1][0], f]) - q
+    X = lambda x, y: q + 52 * (x + 1j * y) * (up / abs(up)) / 1j
+    poly(p, [X(-0.95, 0.75), X(0.95, 0.75), X(0.65, -0.85), X(-0.65, -0.85)], 15, RED * 0.85, 6)
+    p.line(X(-1.05, 0.75), X(1.05, 0.72), 13, YEL, n=6)
+    st.smears(p, f, 9, 60)
+    for i, n in enumerate(st.pend):
+        st.rods(p, n, f, 4.5)
+        u = st.unit(n, f)
+        q = st.Z(st.J[n][-1, f])
+        [fish, mushroom, sausage][i % 3](p, q, u, [ORA, RED, RED, TUR, YEL][i % 5], 0.40 * st.px)
+    c = st.Z(st.node[0, f])
+    for k in range(12):
+        a = k * np.pi / 6 + 0.5 * t
+        p.stroke(
+            [c + 46 * np.exp(1j * a), c + (92 + 12 * np.sin(7 * t + k)) * np.exp(1j * a)],
+            17,
+            YEL if k % 2 else ORA,
+            dry=0.1,
+            taper=0.85,
+        )
+    face(
+        p, c, 50, 0.12 * np.sin(2 * t), 0.22 + 0.12 * np.sin(3 * t), 1, st.look(st.node[0, f], f), t
+    )
+
+
+def paint_garland(st, p, f, t):
+    for x in range(-1, 7):  # crude wallpaper flowers
+        for y in range(6):
+            q = 95 + 180 * x + 90 * (y % 2) + 1j * (120 + 185 * y)
+            for k in range(5):
+                p.blob(q + 17 * np.exp(1.2566j * k), 9, [RED * 0.8, LIL][(x + y) % 2], w=8, a=0.5)
+            p.blob(q, 7, YEL, w=6, a=0.6)
+    st.smears(p, f, 10, 70)
+    for k, (a, b) in enumerate(st.s.edges):
+        spring(p, st.Z(st.node[a, f]), st.Z(st.node[b, f]), st.rest[k], 4.6, 4, 10, GRN)
+    for n in range(len(st.node)):
+        bauble(
+            p,
+            st.Z(st.node[n, f]),
+            st.s.size[n] * st.px * (1.05 if st.s.size[n] < 0.2 else 1.2),
+            CC[(n * 3) % 8],
+            WHT,
+        )
+    for i, n in enumerate(st.pend):
+        st.rods(p, n, f, 4.5)
+        u = st.unit(n, f)
+        q = st.Z(st.J[n][-1, f])
+        kind = i % 4
+        if kind == 3:
+            face(
+                p,
+                q,
+                0.40 * st.px,
+                np.angle(u) + np.pi / 2,
+                0.22 + 0.15 * np.sin(4 * t + i),
+                i // 2,
+                st.look(st.J[n][0, f], f),
+                t,
+            )
+        else:
+            [fish, sausage, mushroom][kind](p, q, u, [TUR, RED, RED, ORA, BLU][i % 5], 0.47 * st.px)
+
+
+def paint_sleigh(st, p, f, t):
+    st.snow(p, t, 190)
+    for L_, (c, base, am, speed, sd) in enumerate(
+        (("#a9bfe0", 330, 60, 60, 1), ("#cfdcec", 235, 46, 130, 2), ("#f4f1e6", 130, 30, 250, 3))
+    ):
+        rr_ = np.random.default_rng(sd)
+        hy = (
+            lambda x: base
+            + am * np.sin(0.0065 * (x + speed * t) + sd)
+            + 0.4 * am * np.sin(0.017 * (x + speed * t))
+        )
+        wx = 1400
+        xs = rr_.uniform(0, wx, 150)
+        dy = rr_.uniform(0, 1, 150) ** 1.3 * (base if L_ == 2 else 150)
+        for j in np.argsort(-dy)[::-1]:
+            x = (xs[j] - speed * t) % wx - 150
+            h = np.linspace(-70, 70, 8)
+            p.stroke(
+                x + h + 1j * (hy(x + h) - dy[j]),
+                34,
+                np.clip(col(c) * (1 - 0.22 * ((j * 7) % 5) / 5), 0, 1),
+                dry=0.3,
+                jit=0.03,
+            )
+        x = np.arange(-20, W + 40, 24.0)
+        p.stroke(x + 1j * (hy(x) + 14), 4, INK, a=0.8, dry=0)
+    G = st.s.deer + [st.s.sled]
+    P_ = lambda g, k: st.Z(st.node[g[k], f])
+    for k, (a, b) in enumerate(st.s.edges):
+        if st.s.look[k] == "rein":
+            p.stroke(
+                curve(
+                    [
+                        st.Z(st.node[a, f]),
+                        (st.Z(st.node[a, f]) + st.Z(st.node[b, f])) / 2 - 16j,
+                        st.Z(st.node[b, f]),
+                        st.Z(st.node[b, f]),
+                    ],
+                    14,
+                ),
+                6,
+                RED * 0.8,
+                dry=0.05,
+            )
+    for m, g in enumerate(G[:3]):
+        fur = [BRN * 1.15, ORA * 0.75, FLESH * 0.85][m]
+        for k in "abce":
+            n = g[k]
+            for j in (0, 1):
+                p.stroke(
+                    [
+                        st.Z(st.J[n][j, f]),
+                        st.Z((st.J[n][j, f] + st.J[n][j + 1, f]) / 2),
+                        st.Z(st.J[n][j + 1, f]),
+                    ],
+                    15 - 4 * j,
+                    INK,
+                    dry=0,
+                )
+                p.stroke(
+                    [
+                        st.Z(st.J[n][j, f]),
+                        st.Z((st.J[n][j, f] + st.J[n][j + 1, f]) / 2),
+                        st.Z(st.J[n][j + 1, f]),
+                    ],
+                    9 - 3 * j,
+                    fur,
+                    dry=0,
+                )
+            p.blob(st.Z(st.J[n][2, f]), 10, INK, w=8)
+        poly(p, [P_(g, "C"), P_(g, "N") + 14j, P_(g, "H"), P_(g, "e")], 16, fur, 5, 0.8)
+        m_ = (P_(g, "R") + P_(g, "C") + P_(g, "a") + P_(g, "e")) / 4
+        o = lambda k: m_ + (P_(g, k) - m_) * 1.28
+        body = curve(
+            [o("a"), o("R"), o("D"), o("C"), o("e"), o("b") * 0.5 + o("c") * 0.5, o("a")], 30
+        )
+        poly(p, body, 20, fur, 6, np.angle(P_(g, "C") - P_(g, "R")))
+        for d in (0.25, 0.5, 0.75):
+            p.blob(o("R") * (1 - d) + o("e") * d, 7, WHT, w=7)
+        p.stroke([o("R"), P_(g, "T"), P_(g, "T") + 8j], 10, WHT, dry=0.1)
+        h, a_, b_ = P_(g, "H"), P_(g, "A"), P_(g, "B")
+        for q, s in ((a_, -1), (b_, 1)):
+            p.stroke([h + 12j, (h + q) / 2 + 6 * s, q], 7, YEL * 0.85, dry=0)
+            v = (q - h) * 0.38
+            p.line(h + v * 1.3, h + v * 1.3 + abs(v) * (s * 0.9 + 0.5j), 6, YEL * 0.85, n=4)
+            p.line(h + v * 2, h + v * 2 + abs(v) * (-s * 0.6 + 0.5j), 5, YEL * 0.85, n=4)
+        face(
+            p,
+            h,
+            33,
+            np.angle(P_(g, "O") - h) + 0.35,
+            0.2 + 0.16 * np.sin(6 * t + 2 * m),
+            [3, 1, 5][m],
+            np.exp(0.2j),
+            t,
+        )
+        p.blob(P_(g, "O"), 12, RED if m == 2 else INK, w=9)
+        p.ring(P_(g, "O"), 12, 3.5, INK)
+    g = G[3]
+    for a, c in (("u", BLU), ("f", GRN)):  # flying gifts
+        n = g[a]
+        for j in range(1, len(st.J[n])):
+            p.line(st.Z(st.J[n][j - 1, f]), st.Z(st.J[n][j, f]), 5, INK, n=4)
+        for j in range(1, len(st.J[n])):
+            q = st.Z(st.J[n][j, f])
+            e = st.J[n][j, f] - st.J[n][j - 1, f]
+            e = e / abs(e) * 24
+            poly(
+                p,
+                [q + e * (1 + 1j), q + e * (-1 + 1j), q + e * (-1 - 1j), q + e * (1 - 1j)],
+                13,
+                CC[(j * 3 + (a == "f")) % 8],
+                5,
+            )
+            p.line(q - e, q + e, 7, WHT, n=4)
+            p.line(q - 1j * e, q + 1j * e, 7, WHT, n=4)
+    for a, b in ("fj", "gk", "hl", "im"):
+        p.line(P_(g, a), P_(g, b), 6, INK, n=4)
+    p.stroke(
+        curve([P_(g, "j") - 14, P_(g, "k"), P_(g, "l"), P_(g, "m"), P_(g, "m") + 18 + 26j], 24),
+        13,
+        YEL * 0.9,
+        dry=0,
+    )
+    p.stroke(
+        curve([P_(g, "j") - 14, P_(g, "k"), P_(g, "l"), P_(g, "m"), P_(g, "m") + 18 + 26j], 24)
+        - 8j,
+        4,
+        INK,
+        dry=0,
+    )
+    s = P_(g, "s")
+    poly(p, s + 58 * np.exp(1j * np.linspace(0, 6, 14)) * (0.85 + 0j), 24, RED, 6)
+    poly(
+        p,
+        [
+            P_(g, "u") + 12j - 10,
+            P_(g, "v") + 6j,
+            P_(g, "P") + 4j,
+            P_(g, "w") + 4j,
+            P_(g, "y") + 10j,
+            P_(g, "z") + 14j,
+            P_(g, "z") + 22,
+            P_(g, "i") + 14 - 8j,
+            P_(g, "h") - 14j,
+            P_(g, "g") - 14j,
+            P_(g, "f") - 14 - 10j,
+        ],
+        22,
+        RED * 0.72 + LIL * 0.15,
+        7,
+    )
+    p.stroke(
+        curve([P_(g, "u"), P_(g, "v") - 12j, P_(g, "w") - 12j, P_(g, "y"), P_(g, "z")], 24),
+        8,
+        YEL,
+        dry=0.1,
+    )
+    h = P_(g, "t") + 8j
+    up = P_(g, "o") - s
+    up /= abs(up)
+    face(
+        p,
+        h,
+        44,
+        np.angle(up) - np.pi / 2,
+        0.25 + 0.15 * np.sin(4 * t),
+        0,
+        st.look(st.node[g["t"], f], f),
+        t,
+    )
+    X = lambda x, y: h + 44 * (x + 1j * y) * up / 1j
+    for x in np.linspace(-0.8, 0.8, 9):
+        p.stroke(
+            [
+                X(x, -0.55 - 0.15 * (1 - abs(x))),
+                X(x * 1.05, -1.1),
+                X(x * 0.8, -1.75 + 0.5 * abs(x)),
+            ],
+            15,
+            WHT * (0.9 + 0.1 * (abs(x) < 0.4)),
+            dry=0.25,
+        )
+    poly(
+        p,
+        [
+            X(-1.0, 0.62),
+            X(1.0, 0.62),
+            X(0.55, 1.5),
+            X(-0.5 - 0.5 * np.sin(3 * t) * 0.4, 2.0),
+            X(-1.25, 1.45),
+            X(-0.75, 1.35),
+        ],
+        17,
+        RED,
+        6,
+    )
+    p.line(X(-1.1, 0.66), X(1.1, 0.66), 17, WHT, n=7)
+    p.blob(X(-1.3, 1.4), 13, WHT, w=9)
+
+
+def paint_dance(st, p, f, t):
+    c = st.Z(st.node[0, f])
+    for k in range(26):
+        a = 2 * np.pi * k / 26 + 0.12 * t
+        q = (1 + 1j) * W / 2 + 505 * np.exp(1j * a)
+        p.blob(q, 17, [YEL, WHT, BLU][k % 3], w=11)
+        p.ring(q, 17, 3.5, INK)
+    st.smears(p, f, 13)
+    for k, (a, b) in enumerate(st.s.edges):
+        spring(
+            p,
+            st.Z(st.node[a, f]),
+            st.Z(st.node[b, f]),
+            st.rest[k],
+            5 if st.s.look[k] == "web" else 4,
+            9,
+            15 if st.s.look[k] == "web" else 11,
+            YEL if st.s.look[k] == "web" else WHT,
+        )
+    for i, n in enumerate(st.pend):  # legs with boots, a skirt, and the head on top
+        st.rods(p, n, f, 9, FACES[i % 6][0] * 0.75)
+        bauble(p, st.Z(st.J[n][1, f]), 13, CC[(i + 3) % 8], WHT)
+        boot(p, st.Z(st.J[n][-1, f]), st.unit(n, f), CC[i % 8], 0.33 * st.px, 1 if i % 2 else -1)
+    for i, n in enumerate(st.pend):
+        z = st.node[n, f]
+        web = [
+            st.strain(k, f) for k, e in enumerate(st.s.edges) if n in e and st.s.look[k] == "web"
+        ]
+        v = st.node[n, min(f + 2, st.T - 1)] - st.node[n, max(f - 2, 0)]
+        face(
+            p,
+            st.Z(z),
+            0.52 * st.px,
+            np.clip(-1.6 * v.real, -0.6, 0.6),
+            0.2 + 0.9 * np.mean(web),
+            i,
+            st.look(z, f),
+            t,
+        )
+    face(
+        p,
+        c,
+        0.95 * st.px,
+        0.2 * np.sin(2.2 * t),
+        0.22
+        + 0.8
+        * np.mean([st.strain(k, f) for k in range(len(st.s.edges)) if st.s.look[k] == "spoke"])
+        + 0.1 * np.sin(5 * t),
+        3,
+        st.look(st.node[0, f], f),
+        t,
+    )
+
+
+def paint_puppet(st, p, f, t):
+    q = st.s.names
+    P_ = lambda k: st.Z(st.node[q[k], f])
+    sL, sR, hL, hR = (P_(k) for k in ("SL", "SR", "HL", "HR"))
+    st.smears(p, f, 14)
+    for k in range(9):  # curtain folds
+        for sd in (0, 1):
+            x = (18 + 25 * k) if not sd else W - 18 - 25 * k
+            yb = 250 + 65 * k + 10 * np.sin(1.5 * t + k)
+            p.stroke(
+                curve([x + 1j * W, x + 5 + 0.5j * (W + yb), x - 4 + 1j * yb, x + 1j * yb], 12),
+                24,
+                [RED * 0.55, RED * 0.85, RED * 0.7][k % 3],
+                dry=0.08,
+            )
+    bar = [P_("TL") - 40, (P_("TL") + P_("TR")) / 2, P_("TR") + 40]
+    p.stroke(bar, 26, INK, dry=0)
+    p.stroke(bar, 17, BRN * 1.3, dry=0.02)
+    E_ = {
+        l: [(a, b, k) for k, ((a, b), lk) in enumerate(zip(st.s.edges, st.s.look)) if lk == l]
+        for l in ("string", "neck")
+    }
+    for a, b, k in E_["string"]:
+        spring(p, st.Z(st.node[a, f]), st.Z(st.node[b, f]), st.rest[k], 5, 13, 13, WHT)
+    for j, (n, c) in enumerate(((q["HL"], BLU), (q["HR"], BLU * 0.9))):  # legs
+        for m in (0, 1):
+            z = [
+                st.Z(st.J[n][m, f]),
+                st.Z((st.J[n][m, f] + st.J[n][m + 1, f]) / 2),
+                st.Z(st.J[n][m + 1, f]),
+            ]
+            p.stroke(z, 40 - 6 * m, INK, dry=0)
+            p.stroke(z, 30 - 6 * m, c, dry=0.03)
+        p.blob(st.Z(st.J[n][1, f]), 19, c, w=14)
+        boot(p, st.Z(st.J[n][2, f]), st.unit(n, f), INK + RED * 0.3, 0.5 * st.px, 1 if j else -1)
+    o = (sL + sR + hL + hR) / 4
+    g_ = lambda z, s: o + (z - o) * s
+    body = curve(
+        [
+            g_(sL, 1.15),
+            g_((sL + sR) / 2, 1.1) + 10j,
+            g_(sR, 1.15),
+            g_((sR + hR) / 2, 1.0),
+            g_(hR, 1.25),
+            g_((hL + hR) / 2, 1.2),
+            g_(hL, 1.25),
+            g_((sL + hL) / 2, 1.0),
+            g_(sL, 1.15),
+        ],
+        40,
+    )
+    poly(p, body, 30, WHT * 0.95, 7, 0.1)
+    for u in np.linspace(0.12, 0.88, 6):
+        a_, b_ = g_(sL + (sR - sL) * u, 1.0), g_(hL + (hR - hL) * u, 1.12)
+        p.line(a_, b_, 9, RED, n=7, dry=0.1)
+    for a, b, k in E_["neck"]:
+        spring(p, st.Z(st.node[a, f]), st.Z(st.node[b, f]), st.rest[k], 6, 7, 15, YEL)
+    nL, nR = q["SL"], q["SR"]
+    tL, tR = st.Z(st.J[nL][2, f]), st.Z(st.J[nR][2, f])  # the accordion lives between the hands
+    d = tR - tL
+    L = abs(d)
+    u = d / L
+    v = 1j * u * (62 + 900 / (L / 10 + 10))
+    K = 9
+    top = [tL + d * (0.5 + j) / K * 1.0 + v * (1.0 if j % 2 else 0.84) for j in range(K)]
+    bot = [tL + d * (0.5 + j) / K - v * (1.0 if j % 2 else 0.84) for j in range(K)]
+    for j in range(K - 1):
+        poly(
+            p,
+            [top[j], top[j + 1], bot[j + 1], bot[j]],
+            15,
+            [RED, RED * 0.65][j % 2],
+            4,
+            np.angle(v),
+        )
+    for e_, s in ((tL, -1), (tR, 1)):
+        a_ = e_ + (0 if L > 60 else 0)
+        poly(
+            p,
+            [a_ + v * 1.1, a_ + v * 1.1 + s * u * 34, a_ - v * 1.1 + s * u * 34, a_ - v * 1.1],
+            15,
+            TUR * 0.9,
+            6,
+            np.angle(v),
+        )
+        for y in np.linspace(-0.8, 0.8, 6):
+            p.blob(a_ + s * u * 18 + v * y, 7, WHT, w=6)
+    for n in (nL, nR):
+        for m in (0, 1):
+            z = [
+                st.Z(st.J[n][m, f]),
+                st.Z((st.J[n][m, f] + st.J[n][m + 1, f]) / 2),
+                st.Z(st.J[n][m + 1, f]),
+            ]
+            p.stroke(z, 32 - 5 * m, INK, dry=0)
+            p.stroke(z, 23 - 5 * m, RED * 0.9 if m == 0 else WHT, dry=0.03)
+        p.blob(st.Z(st.J[n][2, f]), 21, FLESH, w=13)
+        p.ring(st.Z(st.J[n][2, f]), 21, 5, INK)
+    n_, h = st.node[q["M"], f], st.node[q["H"], f]
+    gap = 0.24 + 0.9 * (L / st.px / 1.35 - 1) * 0.3
+    a_ = np.angle(h - n_) - np.pi / 2
+    hz = st.Z(h) + 26 * 1j
+    face(p, hz, 98, 0.8 * a_, np.clip(gap, 0.1, 0.42), 3, st.look(h, f), t)
+    X = lambda x, y: hz + 98 * (x + 1j * y) * np.exp(0.8j * a_)
+    poly(
+        p,
+        [X(-1.15, 0.78), X(1.2, 0.84), X(0.85, 1.55), X(-0.7, 1.62)],
+        26,
+        INK * 1.6 + BLU * 0.15,
+        7,
+    )
+    p.line(X(-1.25, 0.78), X(1.45, 0.84), 20, INK, n=7)
+    fl = X(0.72, 1.2)
+    for k in range(5):
+        p.blob(fl + 17 * np.exp(1.2566j * k), 11, RED, w=9)
+    p.blob(fl, 8, YEL, w=7)
+    _candles(
+        p, t, ((60, 96, 40, WHT), (124, 66, 38, RED), (956, 70, 40, GRN), (1020, 104, 40, WHT))
+    )
+
+
+def _net_curve(st, nodes, f, n=40):
+    return curve(st.Z(st.node[nodes, f]), n)
+
+
+def paint_wormhole(st, p, f, t):
+    G = st.s.grid
+    for x, y, s in zip(st.sx, st.sy, st.sp):
+        c, r = x + 1j * y, 3 + 4 * s * abs(np.sin(2 * t * s + x))
+        p.line(c - r, c + r, 3.2, WHT, n=3)
+        p.line(c - 1j * r, c + 1j * r, 3.2, YEL, n=3)
+    top, bottom = [q[4] for q in G], [q[0] for q in G]
+    hi, lo = _net_curve(st, top, f, 31), _net_curve(st, bottom, f, 31)
+    for i in range(30):  # by columns: the outline is not convex
+        u = np.linspace(0, 1, 7)[:, None]
+        z = (hi[i] + (lo[i] - hi[i]) * u + (hi[i + 1] - hi[i]) * 0.5).ravel()
+        p.stroke(
+            z, abs(hi[i + 1] - hi[i]) + 9, col(["#120d2c", "#1b1440", "#0e1030"][i % 3]), dry=0.05
+        )
+    for j in range(5):  # the fabric glows towards the throat
+        z = _net_curve(st, [q[j] for q in G], f)
+        p.stroke(z, 9, [VIO, BLU, TUR, BLU, VIO][j], dry=0.15, a=0.8)
+    st.smears(p, f)
+    st.springs(p, f, "net", 3.4, 6, 8, [TUR, PNK, WHT])
+    middle = st.Z(st.node[[q[2] for q in G], f])
+    height = np.array([abs(st.node[q[4], f] - st.node[q[0], f]) for q in G])
+    for k in range(4):  # loot falls through the bridge
+        u = (0.085 * t + k / 4) % 1
+        x = 2.4 + 5.2 * u
+        z = np.interp(x, range(11), middle.real) + 1j * np.interp(x, range(11), middle.imag)
+        size = 0.34 * np.interp(x, range(11), height) / 1.7
+        THINGS[(2 * k + int(0.085 * t + k / 4)) % 9](
+            p, z, np.exp(1j * (3 * u + 1.5 * t + k)), CC[k + 2], np.clip(size, 0.20, 0.5) * st.px
+        )
+    for n in top + bottom:
+        bauble(p, st.Z(st.node[n, f]), 9, CC[n % 8], WHT)
+    for q, c in ((G[0], ORA), (G[-1], TUR)):  # the two horizons
+        z = _net_curve(st, q, f)
+        ring = np.concatenate(
+            [
+                z - 26 * np.sin(np.linspace(0, np.pi, len(z))),
+                z[::-1] + 26 * np.sin(np.linspace(0, np.pi, len(z))),
+            ]
+        )
+        p.stroke(ring, 24, INK, dry=0)
+        p.stroke(ring, 14, c, dry=0.05)
+    st.things(p, f, 0.32, 2)
+    for i, side in ((1, -1), (9, 1)):  # an entangled pair: one looks away, both speak together
+        c = st.node[[G[i][1], G[i][2], G[i][3]], f].mean()
+        look = st.look(c, f)
+        st.hero(p, st.Z(c), 1.0 * st.px, side * 0.12 * np.sin(1.7 * t), t, side * abs(look) + 0j)
+    st.formulas(
+        p,
+        t,
+        ((0, 0.5, 0.90, 46), (1, 0.5, 0.78, 42), (2, 0.5, 0.20, 42), (3, 0.5, 0.09, 42)),
+        [WHT, YEL, PNK],
+    )
+
+
+def paint_branes(st, p, f, t):
+    st.smears(p, f)
+    for k, (a, b) in enumerate(st.s.sheets):
+        front, back = _net_curve(st, a, f, 50), _net_curve(st, b, f, 50)
+        c = [LIL, TUR][k]
+        poly(p, np.concatenate([front, back[::-1]]), 30, c, 8, 1.5)
+        for u in (0.3, 0.6):
+            p.stroke(front + (back - front) * u, 6, np.clip(c * 1.45, 0, 1), dry=0.4)
+        for i in range(2, 48, 4):
+            p.line(front[i], front[i] + (back[i] - front[i]) * 0.22, 3.4, INK, n=3)
+        for n in a[1:-1:2]:
+            bauble(p, st.Z(st.node[n, f]), 11, CC[n % 8], WHT)
+    st.springs(p, f, "string", 4.5, 10, 11, WHT)
+    for k, line in enumerate(st.s.open):
+        z = _net_curve(st, line, f)
+        p.stroke(z, 17, INK, dry=0)
+        p.stroke(z, 11, [RED, BLU, GRN, HOT][k], dry=0.03)
+    st.springs(p, f, "open", 3.6, 5, 11, YEL)
+    for k, line in enumerate(st.s.open):
+        for n in (line[0], line[-1]):  # the ends are glued to the branes
+            p.blob(st.Z(st.node[n, f]), 19, YEL, w=13)
+            p.ring(st.Z(st.node[n, f]), 19, 5, INK)
+        q = st.node[line[2 if k < 2 else 3], f]
+        face(
+            p,
+            st.Z(q),
+            0.36 * st.px,
+            0.25 * np.sin(2 * t + k),
+            0.2 + 0.13 * np.sin(4 * t + k),
+            k + 1,
+            st.look(q, f),
+            t,
+        )
+    st.things(p, f, 0.36, 5)
+    c = st.node[0, f]
+    st.hero(p, st.Z(c), 1.12 * st.px, 0.1 * np.sin(1.7 * t), t, st.look(c, f))
+    st.formulas(p, t, ((0, 0.5, 0.955, 44), (1, 0.5, 0.345, 42)), [INK], 4.6)
+
+
+def paint_rose(st, p, f, t):
+    st.commas(p, t, YEL, 60)
+    st.smears(p, f)
+    for i, L in enumerate(st.s.petals):
+        z = st.Z(st.node[L, f])
+        path = CubicSpline(np.arange(11), np.append(z, z[0]), bc_type="periodic")(
+            np.linspace(0, 10, 61)
+        )
+        c = CC[(i * 3) % 8]
+        poly(p, path[:-1], 26, np.clip(c * 0.75 + 0.25, 0, 1), 0, np.angle(z[5] - z[0]))
+        for u in np.linspace(3, 27, 11):  # rulings make the petal look folded
+            a, b = path[int(u)], path[60 - int(u)]
+            p.stroke(
+                curve([a, (a + b) / 2 + 0.10 * (z[5] - z[0]) * np.sin(1.5 * t + i), b], 10),
+                4,
+                np.clip(c * 0.55, 0, 1),
+                dry=0.2,
+            )
+        p.stroke(path, 19, INK, dry=0)
+        p.stroke(path, 12, c, dry=0.03)
+        p.stroke(path + 3 * (1j - 0.5), 3, np.ones(3), dry=0.4)
+    st.springs(p, f, "rule", 3.4, 6, 9, WHT)
+    st.springs(p, f, "web", 4.6, 6, 12, YEL)
+    for i, L in enumerate(st.s.petals):
+        for n in L[1:]:
+            bauble(p, st.Z(st.node[n, f]), 10, CC[(n + i) % 8], WHT)
+        q = st.node[[L[4], L[6]], f].mean()
+        face(
+            p,
+            st.Z(q),
+            0.42 * st.px,
+            0.3 * np.sin(2 * t + i),
+            0.2 + 0.13 * np.sin(4 * t + 2 * i),
+            i,
+            st.look(q, f),
+            t,
+        )
+    st.things(p, f, 0.36, 1)
+    c = st.node[0, f]
+    st.hero(p, st.Z(c), 1.0 * st.px, 0.12 * np.sin(1.8 * t), t, st.look(c, f))
+    st.formulas(
+        p,
+        t,
+        ((0, 0.17, 0.955, 38), (1, 0.87, 0.955, 40), (2, 0.13, 0.05, 40), (3, 0.88, 0.05, 40)),
+        [WHT, YEL],
+    )
+
+
+def paint_balloon(st, p, f, t):
+    for k in range(5):  # clouds drift past
+        x = (260 * k + (14 + 6 * k) * t) % (W + 300) - 150
+        y = 330 + 150 * ((3 * k) % 5)
+        for dx, dy, r in ((-52, 0, 34), (0, 16, 46), (50, 0, 36), (8, -14, 36)):
+            p.blob(x + dx + 1j * (y + dy), r, WHT * (1 if dy >= 0 else 0.9), w=22)
+    q = 130 + 930j
+    for k in range(14):
+        a = 2 * np.pi * k / 14 + 0.3 * t
+        p.stroke(
+            [q + 66 * np.exp(1j * a), q + (108 + 10 * np.sin(6 * t + k)) * np.exp(1j * a)],
+            15,
+            [YEL, ORA][k % 2],
+            dry=0.1,
+            taper=0.8,
+        )
+    face(p, q, 62, 0.1 * np.sin(t), 0.2 + 0.1 * np.sin(3 * t), 1, st.look(-3 + 3j, f), t)
+    for k in range(3):  # crooked houses on the hills
+        x, y = 150 + 390 * k, 70 + 22 * (k % 2)
+        poly(
+            p,
+            [
+                x - 46 + 1j * y,
+                x + 40 + 1j * (y + 4),
+                x + 44 + 1j * (y + 74),
+                x - 42 + 1j * (y + 66),
+            ],
+            18,
+            [WHT, PNK, YEL][k],
+            5,
+        )
+        poly(
+            p, [x - 60 + 1j * (y + 64), x + 58 + 1j * (y + 72), x + 4 + 1j * (y + 132)], 18, RED, 5
+        )
+        p.line(x - 6 + 1j * y, x - 6 + 1j * (y + 38), 18, BRN, n=4)
+    st.smears(p, f)
+    c, hull = st.Z(st.node[st.s.c, f]), st.Z(st.node[st.s.hull, f])
+    n = len(hull)
+    rim = CubicSpline(np.arange(n + 1), np.append(hull, hull[0]), bc_type="periodic")
+    for i in range(n):  # striped gores
+        z = rim(np.linspace(i, i + 1, 8))
+        poly(p, [*z, c], 26, [RED, YEL, BLU, WHT, GRN, ORA, LIL][i % 7], 0, np.angle(z[4] - c))
+    edge = rim(np.linspace(0, n, 90))
+    p.stroke(edge, 20, INK, dry=0)
+    p.stroke(edge, 12, YEL, dry=0.05)
+    st.springs(p, f, "hull", 3.6, 6, 9, WHT)
+    face(
+        p,
+        c,
+        1.28 * st.px,
+        0.14 * np.sin(1.6 * t),
+        0.22 + 0.12 * np.sin(3 * t),
+        3,
+        st.look(st.node[st.s.c, f], f),
+        t,
+    )
+    st.springs(p, f, "string", 4.6, 9, 11, BRN)
+    B = st.Z(st.node[st.s.basket, f])
+    mid, side = (B[0] + B[1]) / 2, (B[1] - B[0]) / abs(B[1] - B[0])
+    st.hero(
+        p,
+        mid + 1j * side * 0.52 * st.px,
+        0.84 * st.px,
+        np.angle(side),
+        t,
+        st.look(st.node[st.s.basket[0], f], f),
+    )
+    poly(p, B, 24, col("#c98a45"), 8, np.angle(side))
+    for u in np.linspace(0.12, 0.88, 6):
+        p.line(B[0] + (B[1] - B[0]) * u, B[3] + (B[2] - B[3]) * u, 5, BRN, n=5)
+    for u in (0.35, 0.68):
+        p.line(B[0] + (B[3] - B[0]) * u, B[1] + (B[2] - B[1]) * u, 6, BRN, n=6)
+    p.line(B[0] - 10 * side, B[1] + 10 * side, 20, INK, n=6, dry=0)
+    p.line(B[0] - 8 * side, B[1] + 8 * side, 12, ORA, n=6, dry=0.05)
+    st.things(p, f, 0.40, 4)
+    st.formulas(p, t, ((1, 0.84, 0.955, 40), (2, 0.85, 0.30, 38)), [INK], 4.6)
+
+
+def paint_stave(st, p, f, t):
+    st.smears(p, f)
+    for j, L in enumerate(st.s.wires):
+        z = _net_curve(st, L, f, 90)
+        p.stroke(z, 9, INK, dry=0)
+        p.stroke(z + 1j, 4, [ORA, RED, BLU, GRN, LIL, TUR][j], dry=0.05)
+    st.springs(p, f, "wire", 3.2, 4, 9, YEL)
+    st.springs(p, f, "string", 4.4, 9, 10, WHT)
+    for j, L in enumerate(st.s.wires):
+        for q in (L[0], L[-1]):  # tuning pegs
+            p.blob(st.Z(st.node[q, f]), 20, BRN, w=14)
+            p.ring(st.Z(st.node[q, f]), 20, 5, INK)
+        for m, i in enumerate(((3, 8, 11), (6, 12), (4, 10), (7, 11), (3, 12), (2, 8))[j]):
+            q, up = st.node[L[i], f], 1 if (i + j) % 2 else -1  # notes: heads with stems and flags
+            c, r = st.Z(q), 0.33 * st.px
+            a, b = c + r * 0.9 * up, c + r * 0.9 * up + 1j * up * 2.6 * r
+            p.line(a, b, 7, INK, n=5, dry=0)
+            for d in range(1 + (i + m) % 2):
+                e = b - 1j * up * 0.55 * r * d
+                p.stroke(
+                    curve([e, e + r * (0.6 - 0.5j * up), e + r * (0.75 - 1.2j * up)], 10),
+                    9,
+                    INK,
+                    dry=0,
+                )
+            face(
+                p,
+                c,
+                r,
+                0.3 * np.sin(2.2 * t + i + j),
+                0.2 + 0.15 * np.sin(5 * t + i),
+                i + j,
+                st.look(q, f),
+                t,
+            )
+    st.things(p, f, 0.34, 3)
+    c = st.Z(st.node[0, f])
+    beat = np.exp(1j * (0.9 + 0.7 * np.sin(5 * t)))
+    hand = c + (1.25 - 0.55j) * st.px
+    p.line(c + (0.5 - 0.75j) * st.px, hand, 24, INK, n=5, dry=0)
+    p.line(c + (0.5 - 0.75j) * st.px, hand, 15, RED, n=5, dry=0.05)
+    p.line(hand, hand + 1.35 * st.px * beat, 10, INK, n=5, dry=0)
+    p.line(hand, hand + 1.33 * st.px * beat, 5, WHT, n=5, dry=0)
+    p.blob(hand, 17, FLESH, w=12)
+    p.ring(hand, 17, 4.5, INK)
+    st.hero(p, c, 1.0 * st.px, 0.14 * np.sin(2.5 * t), t, st.look(st.node[0, f], f))
+    st.formulas(
+        p,
+        t,
+        ((0, 0.21, 0.545, 36), (1, 0.86, 0.545, 36), (2, 0.18, 0.445, 36), (3, 0.86, 0.445, 36)),
+        [INK],
+        4.6,
+    )
+
+
+PAINTERS = {
+    "wormhole": paint_wormhole,
+    "branes": paint_branes,
+    "rose": paint_rose,
+    "balloon": paint_balloon,
+    "stave": paint_stave,
+    "strings": paint_strings,
+    "knot": paint_knot,
+    "stars": paint_stars,
+    "ufo": paint_ufo,
+    "octopus": paint_octopus,
+    "tree": paint_tree,
+    "garland": paint_garland,
+    "sleigh": paint_sleigh,
+    "dance": paint_dance,
+    "puppet": paint_puppet,
+}
+
+
+class Renderer:
+    """Paints single frames of one simulated scene."""
+
+    def __init__(self, name, scene, result, person=None, hat=False, fps=24):
+        self.name, self.fps = name, fps
+        self.stage = Stage(scene, result, person, hat)
+        self.canvas = Canvas()
+        self.grounds = [self.canvas.show(ground(k, *GROUNDS[name])) for k in range(3)]
+
+    def frame(self, f):
+        b = f // BOIL
+        p = Paint(1000 + b % 7)
+        PAINTERS[self.name](self.stage, p, f, f / self.fps)
+        return self.canvas.varnish(self.canvas.show(p, self.grounds[(b // 2) % 3]))
+
+
+def render(name, scene, result, path, person=None, hat=False, fps=24, frames=None):
+    """Paint every frame and encode an H.264 video at ``path``."""
+    ffmpeg = _find_ffmpeg()
+    if ffmpeg is None:
+        raise RuntimeError("Painted scenes need ffmpeg")
+    r = Renderer(name, scene, result, person, hat, fps)
+    command = [
+        ffmpeg,
+        "-loglevel",
+        "error",
+        "-y",
+        "-f",
+        "rawvideo",
+        "-pix_fmt",
+        "rgb24",
+        "-s",
+        f"{W}x{W}",
+        "-r",
+        str(fps),
+        "-i",
+        "-",
+        "-c:v",
+        "libx264",
+        "-crf",
+        "25",
+        "-preset",
+        "medium",
+        "-pix_fmt",
+        "yuv420p",
+        "-movflags",
+        "+faststart",
+        path,
+    ]
+    pipe = subprocess.Popen(command, stdin=subprocess.PIPE)
+    try:
+        for f in (range(r.stage.T) if frames is None else frames):
+            pipe.stdin.write(r.frame(f).tobytes())
+    finally:
+        pipe.stdin.close()
+        code = pipe.wait()
+    if code:
+        raise RuntimeError(f"ffmpeg exited with code {code}")
+    return path

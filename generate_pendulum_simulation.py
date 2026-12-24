@@ -18,6 +18,9 @@ rings, suspended meshes, or trampolines on pendulums (a spring membrane held
 by chains around a circle). Random elastic nets (--scene net) and the older
 rings of spring-coupled pendulums (--scene pendulum_ring) are available but
 not drawn at random.
+
+Some days are special (see occasions.py): on string theorists' birthdays and
+from 24 December to 7 January a painted scene replaces the random one.
 Without Telegram credentials, the script just writes an MP4 to disk.
 --no-post always keeps the result local, even with credentials set.
 
@@ -38,11 +41,15 @@ import os
 import signal
 import sys
 import time
+from datetime import date, datetime, timezone
 from typing import Optional
 
 import numpy as np
 
 from elastic_scenes import ELASTIC_SCENES
+from occasions import PEOPLE, THEMES, Occasion, greeting, occasion_for
+from painted_scenes import BIRTHDAY_SCENES, HOLIDAY_SCENES, PAINTED_SCENES
+from painted_scenes import render as render_painted
 from pendulum_system import (
     simulate_network,
     animate_network,
@@ -92,14 +99,26 @@ SCENE_NAMES = {
 def select_scene(rng: np.random.Generator, requested: str = "random") -> str:
     if requested == "random":
         return str(rng.choice(list(SCENE_WEIGHTS), p=list(SCENE_WEIGHTS.values())))
-    if requested not in SCENE_WEIGHTS:
+    if requested not in SCENE_WEIGHTS and requested not in PAINTED_SCENES:
         raise ValueError(f"Unknown scene: {requested}")
     return requested
+
+
+def select_for_occasion(rng: np.random.Generator, occasion: Occasion) -> str:
+    family = BIRTHDAY_SCENES if occasion.kind == "birthday" else HOLIDAY_SCENES
+    names = list(family)
+    if occasion.person and PEOPLE[occasion.person].died:
+        names.remove("stars")                # no pentagrams on a day of remembrance
+    if occasion.person in THEMES and rng.random() < 0.5:
+        names = list(THEMES[occasion.person])
+    return str(rng.choice(names))
 
 
 def sample_scene(rng: np.random.Generator, scene: str, **classic_options) -> dict:
     if scene == "pendulum":
         return sample_parameters(rng, **classic_options)
+    if scene in PAINTED_SCENES:
+        return PAINTED_SCENES[scene](rng).params()
     return ELASTIC_SCENES[scene](rng)
 
 
@@ -163,6 +182,16 @@ def build_caption(scene: str, params: dict, seed: int) -> str:
             f"{len(springs)} spring{'s' if len(springs) != 1 else ''}\n"
             f"{plane}d={params['d']:.4g}, κ={stiffness}\n"
             f"scene={scene}, seed={seed}")
+
+
+def build_painted_caption(scene: str, params: dict, seed: int,
+                          occasion: Occasion | None, person: str | None) -> str:
+    chains = params["chains"]
+    who = f", person={person}" if person else ""
+    return (f"{greeting(occasion, person)}"
+            f"{len(chains)} masses, {len(params['springs'])} springs, "
+            f"{sum(c['N'] > 0 for c in chains)} double pendulums\n"
+            f"scene={scene}{who}, seed={seed}")
 
 
 def _node_style(params: dict) -> dict:
@@ -565,9 +594,17 @@ def parse_args(argv=None) -> argparse.Namespace:
     p.add_argument("-N", "--channel", default=os.environ.get("TG_CHANNEL"),
                    help="Telegram channel name (e.g. @my_channel)")
     p.add_argument("--seed", type=int, default=None, help="RNG seed")
-    p.add_argument("--scene", choices=("random", *SCENE_WEIGHTS), default="random",
+    p.add_argument("--scene", choices=("random", *SCENE_WEIGHTS, *PAINTED_SCENES), default="random",
                    help="Scene family (default: 50%% classic, the rest split equally "
-                        "between ring, mesh and trampoline; pendulum_ring and net only on request)")
+                        "between ring, mesh and trampoline; pendulum_ring and net only on request; "
+                        "painted scenes on the days listed in occasions.py)")
+    p.add_argument("--person", choices=tuple(PEOPLE), default=None,
+                   help="Whose portrait to paint in a birthday scene")
+    p.add_argument("--date", type=date.fromisoformat, default=None, metavar="YYYY-MM-DD",
+                   help="Pretend it is this day when looking for birthdays and holidays "
+                        "(default: today, UTC)")
+    p.add_argument("--no-occasions", action="store_true",
+                   help="Ignore birthdays and holidays")
     p.add_argument("--no-post", action="store_true",
                    help="Render locally without posting, even when Telegram credentials are set")
 
@@ -627,6 +664,8 @@ def parse_args(argv=None) -> argparse.Namespace:
         p.error("--n-frames must be at least 2")
     if args.max_links < 0 or args.attempt_timeout < 0:
         p.error("--max-links and --attempt-timeout must be non-negative")
+    if args.person and args.scene not in ("random", *BIRTHDAY_SCENES):
+        p.error("--person needs a birthday scene: " + ", ".join(BIRTHDAY_SCENES))
     if not args.no_post and bool(args.token) != bool(args.channel):
         p.error("--token and --channel (or TG_TOKEN and TG_CHANNEL) must be set together")
     return args
@@ -652,8 +691,20 @@ def main(argv=None) -> int:
     # Separate the family draw so --scene TYPE --seed N reproduces the
     # same parameters as a random run, including historical classic seeds.
     scene_rng = np.random.default_rng(np.random.SeedSequence(seed_used).spawn(1)[0])
-    scene = select_scene(scene_rng, args.scene)
-    log.info("Scene: %s", scene)
+    day = args.date or datetime.now(timezone.utc).date()
+    occasion = None if args.no_occasions else occasion_for(day)
+    if args.person and not (occasion and occasion.person == args.person):
+        occasion = None                      # an explicit portrait on somebody else's day
+    if args.scene != "random":
+        scene = select_scene(scene_rng, args.scene)
+    elif occasion or args.person:
+        scene = select_for_occasion(scene_rng, occasion or Occasion("birthday", args.person))
+    else:
+        scene = select_scene(scene_rng)
+    person = None
+    if scene in BIRTHDAY_SCENES:
+        person = args.person or (occasion and occasion.person) or "witten"
+    log.info("Scene: %s%s", scene, f" ({person})" if person else "")
 
     chosen: Optional[dict] = None
     chosen_params: Optional[dict] = None
@@ -741,25 +792,36 @@ def main(argv=None) -> int:
     out_path = args.output or f"pendulum_{int(time.time())}.mp4"
     log.info("Rendering animation to %s", out_path)
     t0 = time.time()
-    fig, _anim, actual_path = animate_network(
-        chosen, save_path=out_path,
-        fps=args.fps, dpi=args.dpi, figsize=args.figsize,
-        trails=ENABLE_TRAILS and not args.no_trails and scene not in ("ring", "mesh", "net", "trampoline"),
-        energy_color=args.energy_color,
-        legend=ENABLE_LEGEND and not args.no_legend,
-        show_date=ENABLE_CREATION_DATE and not args.no_date,
-        title=scene_title(scene, chosen_params),
-        **_node_style(chosen_params),
-    )
+    if scene in PAINTED_SCENES:
+        birthday = bool(person and occasion and occasion.person == person)
+        fig = None
+        actual_path = render_painted(
+            scene, chosen_params["painted"], chosen, out_path, person=person,
+            hat=birthday and PEOPLE[person].died is None, fps=args.fps)
+    else:
+        fig, _anim, actual_path = animate_network(
+            chosen, save_path=out_path,
+            fps=args.fps, dpi=args.dpi, figsize=args.figsize,
+            trails=ENABLE_TRAILS and not args.no_trails and scene not in ("ring", "mesh", "net", "trampoline"),
+            energy_color=args.energy_color,
+            legend=ENABLE_LEGEND and not args.no_legend,
+            show_date=ENABLE_CREATION_DATE and not args.no_date,
+            title=scene_title(scene, chosen_params),
+            **_node_style(chosen_params),
+        )
     if actual_path != out_path:
         log.warning("Wrote %s instead of %s (ffmpeg unavailable?)",
                     actual_path, out_path)
         out_path = actual_path
     log.info("Render took %.1fs", time.time() - t0)
-    import matplotlib.pyplot as plt
-    plt.close(fig)
+    if fig is not None:
+        import matplotlib.pyplot as plt
+        plt.close(fig)
 
-    caption = build_caption(scene, chosen_params, seed_used)
+    if scene in PAINTED_SCENES:
+        caption = build_painted_caption(scene, chosen_params, seed_used, occasion, person)
+    else:
+        caption = build_caption(scene, chosen_params, seed_used)
     log.info("Post caption:\n%s", caption)
     if args.token and args.channel and not args.no_post:
         log.info("Posting to Telegram channel %s", args.channel)
