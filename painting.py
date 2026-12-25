@@ -270,6 +270,8 @@ def curve(z, n=40):
 def poly(p, z, w, c, outline=5, ang=0.0):
     """Fill a polygon with dabs, then an ink contour."""
     z = np.asarray(z, complex)
+    if hasattr(p, "polygon"):  # a surface that fills shapes by itself
+        return p.polygon(z, c, outline)
     path = Path(np.column_stack([z.real, z.imag]))
     m = z.mean()
     e = np.exp(1j * ang)

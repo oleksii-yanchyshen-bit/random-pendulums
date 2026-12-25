@@ -3,6 +3,7 @@ import unittest
 import numpy as np
 import matplotlib.pyplot as plt
 
+from elastic_scenes import RING_SHAPES
 from elastic_previews import mechanical_energy, mesh_scene, ring_scene, pendulum_ring_scene
 from pendulum_system import _spring_forces, animate_network, simulate_network
 
@@ -49,6 +50,20 @@ class ElasticTests(unittest.TestCase):
                        zip(result["chains"], result["pivot_velocities"]))
         np.testing.assert_allclose(momentum, np.broadcast_to(momentum[:, :1], momentum.shape),
                                    atol=1e-9, rtol=0)
+
+    def test_every_ring_shape_stays_whole_and_in_the_picture(self):
+        for shape in RING_SHAPES:
+            with self.subTest(shape=shape):
+                params = ring_scene(np.random.default_rng(3), shape=shape)
+                self.assertEqual(params["chains"][0]["shape"], shape)
+                joined = {0}
+                pairs = [(a["chain"], b["chain"]) for a, b in zip(params["connections"][::2], params["connections"][1::2])]
+                for _ in params["chains"]:
+                    joined |= {n for pair in pairs if joined & set(pair) for n in pair}
+                self.assertEqual(len(joined), len(params["chains"]))
+                self.assertEqual(len({frozenset(p) for p in pairs}), len(pairs))
+                points = np.array(simulate_network(**params, t_max=5, n_frames=60)["pivots"])
+                self.assertLess(np.abs(points).max(), 7)
 
     def test_two_springs_on_one_chain_joint_conserve_energy(self):
         params = dict(

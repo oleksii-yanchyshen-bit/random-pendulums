@@ -9,10 +9,12 @@ from unittest.mock import patch
 import numpy as np
 
 import generate_pendulum_simulation as gen
-from occasions import (FESTIVALS, PEOPLE, SHARED, SIGNATURE, THEMES, Occasion, greeting, occasions_for,
+from artists import ARTISTS
+from portraits import CHARACTER, LOOKS
+from occasions import (DAYS, FESTIVALS, PEOPLE, SHARED, SIGNATURE, SUNDAYS, THEMES, Occasion, greeting, occasions_for,
                        orthodox_easter, vyshyvanka_day)
 from painted_scenes import (BIRTHDAY_SCENES, FESTIVAL_SCENES, FORMULAS, GROUNDS, HOLIDAY_SCENES, PAINTED_SCENES,
-                            PAINTERS, SIGNATURE_SCENES, Renderer, Stage)
+                            PAINTERS, SIGNATURE_SCENES, SUNDAY_SCENES, Renderer, Stage)
 from painting import W, Paint, formula
 from pendulum_system import simulate_network
 from portraits import PORTRAITS, portrait
@@ -41,7 +43,9 @@ class CalendarTests(unittest.TestCase):
 
     def test_people_who_share_a_day_both_get_it(self):
         for (month, day), pair in {(1, 18): ("nambu", "deleuze"), (7, 18): ("hooke", "kuhn"),
-                                   (10, 15): ("foucault", "nietzsche")}.items():
+                                   (10, 15): ("foucault", "nietzsche"), (3, 30): ("banach", "vangogh"),
+                                   (5, 11): ("feynman", "dali"), (8, 8): ("dirac", "penrose"),
+                                   (11, 7): ("curie", "camus"), (12, 22): ("ramanujan", "basquiat")}.items():
             for year in (2027, 2028):
                 self.assertEqual([o.person for o in occasions_for(date(year, month, day))], list(pair))
 
@@ -60,15 +64,46 @@ class CalendarTests(unittest.TestCase):
         days = [occasion_for(date(2027, 1, 1) + timedelta(n)) for n in range(365)]
         self.assertEqual(sum(o is not None and o.kind == "birthday" for o in days),
                          len({(p.born.month, p.born.day) for p in PEOPLE.values()}))
-        self.assertEqual(sum(o is not None and o.kind == "holiday" for o in days), 13)   # minus New Year and Newton
+        self.assertEqual(sum(o is not None and o.kind == "holiday" for o in days), 12)   # minus New Year, Newton and Kepler
         self.assertEqual([o.festival for o in days if o and o.kind == "festival"],
                          ["new_year", "valentine", "shamrock", "april_fish", "cosmos", "pysanka", "vyshyvanka",
-                          "kupala", "sunflower", "pumpkin", "mykolai"])   # Pi Day is Einstein's
+                          "sunflower", "mykolai"])   # Einstein, Turing and Hokusai come first on theirs
+        self.assertEqual(sum(o is not None for o in days), 135)
+
+    def test_themed_days(self):
+        for day, name in ((date(2027, 3, 28), "spring_forward"), (date(2026, 10, 25), "fall_back"),
+                          (date(2027, 3, 21), "puppetry"), (date(2027, 8, 13), "friday_13"),
+                          (date(2027, 11, 25), "relativity"), (date(2027, 12, 14), "quantum")):
+            occasion = Occasion("day", DAYS[name].person, name)
+            self.assertEqual(occasions_for(day), [occasion])
+            self.assertEqual(gen.select_for_occasion(np.random.default_rng(0), occasion), DAYS[name].scene)
+            self.assertEqual(greeting(occasion, occasion.person), DAYS[name].words + "\n")
+        self.assertEqual(occasions_for(date(2027, 10, 31)),
+                         [Occasion("birthday", "hokusai"), Occasion("festival", festival="pumpkin")])
+        self.assertEqual([o.kind for o in occasions_for(date(2027, 4, 29))], ["birthday", "day"])
+        self.assertLessEqual({d.scene for d in DAYS.values()}, set(PAINTED_SCENES))
+        self.assertLessEqual({d.person for d in DAYS.values()}, {None, *PEOPLE})
+
+    def test_sundays(self):
+        self.assertLessEqual(set(SUNDAY_SCENES), set(SUNDAYS))
+        self.assertLessEqual(set(SUNDAYS), set(PAINTED_SCENES))
+        self.assertEqual(len(set(SUNDAYS)), len(SUNDAYS))
+        first = date(2027, 1, 3)
+        found = [occasions_for(first + timedelta(7 * n)) for n in range(156)]
+        self.assertTrue(all(found))                      # no Sunday goes without a painting
+        for n in range(len(found) - len(SUNDAYS) + 1):
+            scenes = [o.scene for day in found[n:n + len(SUNDAYS)] for o in day if o.kind == "sunday"]
+            self.assertEqual(len(set(scenes)), len(scenes))
+        for n in range(365):
+            day = first + timedelta(n)
+            if any(o.kind == "sunday" for o in occasions_for(day)):
+                self.assertEqual(day.weekday(), 6)
+                self.assertEqual(len(occasions_for(day)), 1)
 
     def test_orthodox_easter(self):
         for day in (date(2024, 5, 5), date(2025, 4, 20), date(2026, 4, 12), date(2027, 5, 2), date(2028, 4, 16)):
             self.assertEqual(orthodox_easter(day.year), day)
-            self.assertEqual(occasion_for(day).festival, "pysanka")   # in 2026 it meets 12 April
+            self.assertIn("pysanka", [o.festival for o in occasions_for(day)])   # in 2026 it meets 12 April
         for year in range(2027, 2100):
             self.assertEqual(orthodox_easter(year).weekday(), 6)
 
@@ -84,7 +119,7 @@ class CalendarTests(unittest.TestCase):
             self.assertEqual(greeting(occasion, None), words + "\n")
 
     def test_holiday_edges(self):
-        for day, kind in (((12, 23), None), ((12, 24), "holiday"), ((1, 7), "holiday"), ((1, 8), None)):
+        for day, kind in (((12, 21), None), ((12, 24), "holiday"), ((1, 7), "holiday"), ((1, 11), None)):
             found = occasion_for(date(2027, *day))
             self.assertEqual(found and found.kind, kind)
 
@@ -110,8 +145,20 @@ class CalendarTests(unittest.TestCase):
 
 class PaintedSceneTests(unittest.TestCase):
     def test_every_scene_has_a_painter_and_a_ground(self):
-        self.assertEqual(set(PAINTED_SCENES), set(PAINTERS))
-        self.assertEqual(set(PAINTED_SCENES), set(GROUNDS))
+        self.assertEqual(set(PAINTED_SCENES), set(PAINTERS) | set(ARTISTS))
+        self.assertEqual(set(PAINTED_SCENES), set(GROUNDS) | set(ARTISTS))
+        self.assertFalse(set(ARTISTS) & (set(PAINTERS) | set(GROUNDS)))   # artists share nothing with the house style
+
+    def test_artists_are_portrayed_in_their_own_scenes(self):
+        for person, scene in SIGNATURE.items():
+            if scene in ARTISTS:
+                self.assertEqual(person, {"starry": "vangogh"}.get(scene, scene))
+        self.assertEqual(set(ARTISTS) - set(SIGNATURE.values()), {"bosch", "horndeski"})   # Sundays only
+
+    def test_every_face_is_its_own(self):
+        self.assertEqual(set(CHARACTER), set(LOOKS) - {"witten"})
+        shape = lambda c: str([c.get(k) for k in ("thirds", "build", "eye_x", "eye_w", "nose", "mouth", "turn", "tilt")])
+        self.assertEqual(len({shape(c) for c in CHARACTER.values()}), len(CHARACTER))
         self.assertFalse(set(PAINTED_SCENES) & set(gen.SCENE_WEIGHTS))
 
     def test_seeds_reproduce_and_vary(self):
@@ -138,6 +185,14 @@ class PaintedSceneTests(unittest.TestCase):
 
 def _scene_test(name):
     return lambda self: self.check_scene(name)
+
+
+class NobodyTests(unittest.TestCase):
+    def test_birthday_scenes_work_without_a_portrait(self):
+        for name in sorted(({*SUNDAYS} | {d.scene for d in DAYS.values() if not d.person}) & set(BIRTHDAY_SCENES) | {*SUNDAYS} & set(SIGNATURE_SCENES)):
+            with self.subTest(scene=name):
+                scene, result = simulate(name, t_max=.1, n_frames=2)
+                self.assertGreater(Renderer(name, scene, result, None).frame(1).std(), 12)
 
 
 for _name in PAINTED_SCENES:                 # one test each, so they can run side by side
@@ -211,8 +266,28 @@ class DailyChoiceTests(unittest.TestCase):
 
     def test_festival(self):
         calls, log = self.run_main("--date", "2027-10-31")
-        self.assertEqual((calls["painted"][0], calls["painted"][1]["person"]), ("pumpkin", None))
+        self.assertEqual([post[:2] for post in calls["posts"]], [("hokusai", "hokusai"), ("pumpkin", None)])
         self.assertIn("Happy Halloween", log)
+
+    def test_sunday_has_no_portrait(self):
+        calls, log = self.run_main("--date", "2027-01-10")
+        self.assertEqual((calls["painted"][0], calls["painted"][1]["person"]),
+                         (occasion_for(date(2027, 1, 10)).scene, None))
+        self.assertIn("Happy Sunday", log)
+
+    def test_themed_day_with_a_portrait(self):
+        calls, log = self.run_main("--date", "2027-11-25")
+        self.assertEqual((calls["painted"][0], calls["painted"][1]["person"], calls["painted"][1]["hat"]),
+                         ("wormhole", "einstein", False))
+        self.assertIn("1915", log)
+
+    def test_birthday_differs_from_the_themed_day(self):
+        for seed in range(30):                           # 13 May 2033 is a Friday
+            with patch.dict(PEOPLE, {"witten": PEOPLE["witten"].__class__("W", date(1951, 5, 13), "")}):
+                calls, _ = self.run_main("--date", "2033-05-13", "--seed", str(seed))
+            scenes = [scene for scene, _, _ in calls["posts"]]
+            self.assertEqual((len(scenes), scenes[1]), (2, "stars"))
+            self.assertNotEqual(*scenes)
 
     def test_einstein_shares_pi_day(self):
         calls, log = self.run_main("--date", "2027-03-14")

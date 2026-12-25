@@ -12,32 +12,119 @@ def _edge(springs, connections, a, b, length, stiffness, joint=0):
                         {"chain": b, "joint": joint, "spring": index}])
 
 
-def ring_scene(rng: np.random.Generator | None = None):
-    count, radius, rotation = 12, 2.7, 0.0
-    stretch, spin, kick = (1.24, 0.83), 0.24, (0.45, -0.2)
-    mass, stiffness, brace, damping = 1.0, 9.0, 2.5, 0.012
-    if rng is not None:
-        count = int(rng.integers(8, 17))
-        radius, rotation = rng.uniform(2.2, 3.6), rng.uniform(0, 2 * np.pi)
-        stretch = (rng.uniform(1.12, 1.42), rng.uniform(0.72, 0.98))
-        spin = rng.choice([-1, 1]) * rng.uniform(0.12, 0.38)
-        kick = rng.uniform(-0.6, 0.6, size=2)
-        mass, stiffness = rng.uniform(0.75, 1.25), rng.uniform(6, 16)
-        brace, damping = stiffness * rng.uniform(0.15, 0.4), rng.uniform(0.005, 0.018)
+RING_SHAPES = ("circle", "star", "wheel", "double ring", "figure eight", "three rings")
+
+
+def _circle(count, radius, rotation=0.0, centre=(0.0, 0.0)):
     theta = np.arange(count) * 2 * np.pi / count + rotation
-    rest = radius * np.column_stack([np.cos(theta), np.sin(theta)])
-    initial = rest * stretch
-    initial[2] += [0.15, 0.22]
-    velocity = spin * np.column_stack([-initial[:, 1], initial[:, 0]])
-    velocity[1] += kick
-    velocity -= velocity.mean(axis=0)
-    chains = [{"N": 0, "pivot": p, "pivot_mass": float(mass),
-               "pivot_velocity0": v} for p, v in zip(initial, velocity)]
+    return np.array(centre) + radius * np.column_stack([np.cos(theta), np.sin(theta)])
+
+
+def _ring_layout(rng, shape, stiffness, brace):
+    """Rest positions, masses and (a, b, stiffness) edges of one ring shape."""
+    rotation = rng.uniform(0, 2 * np.pi)
+    edges = []
+
+    def hoop(first, count, k, k2):
+        for i in range(count):
+            for step, kappa in ((1, k), (2, k2)):
+                edges.append((first + i, first + (i + step) % count, kappa))
+
+    if shape == "star":
+        tips = int(rng.integers(4, 8))
+        rest = _circle(2 * tips, 1.0, rotation)
+        rest *= np.where(np.arange(2 * tips) % 2, rng.uniform(1.3, 1.8), rng.uniform(3.1, 3.7))[:, None]
+        rest = np.vstack([rest, [[0.0, 0.0]]])
+        for i in range(2 * tips):
+            edges.append((i, (i + 1) % (2 * tips), stiffness))
+            if i % 2:                                # the inner corners hold the shape
+                edges += [(i, (i + 2) % (2 * tips), stiffness), (i, 2 * tips, stiffness)]
+    elif shape == "wheel":
+        count = int(rng.integers(9, 15))
+        rest = np.vstack([_circle(count, rng.uniform(2.6, 3.4), rotation), [[0.0, 0.0]]])
+        hoop(0, count, stiffness, brace)
+        edges += [(i, count, 0.6 * stiffness) for i in range(count)]
+    elif shape == "double ring":
+        count, radius = int(rng.integers(8, 13)), rng.uniform(3.0, 3.6)
+        rest = np.vstack([_circle(count, radius, rotation),
+                          _circle(count, radius * rng.uniform(0.45, 0.6), rotation + np.pi / count)])
+        hoop(0, count, stiffness, brace)
+        hoop(count, count, stiffness, brace)
+        for i in range(count):                       # a zigzag between the two rings
+            edges += [(i, count + i, 0.5 * stiffness), ((i + 1) % count, count + i, 0.5 * stiffness)]
+    elif shape == "figure eight":
+        count, radius = int(rng.integers(8, 13)), rng.uniform(1.6, 2.0)
+        shift = radius * np.array([np.cos(rotation), np.sin(rotation)])
+        a = _circle(count, radius, rotation + np.pi, shift)   # both start at the shared bead
+        b = _circle(count, radius, rotation, -shift)
+        rest = np.vstack([a, b[1:]])
+        hoop(0, count, stiffness, brace)
+        loop = [0, *range(count, 2 * count - 1)]
+        for i in range(count):
+            for step, kappa in ((1, stiffness), (2, brace)):
+                edges.append((loop[i], loop[(i + step) % count], kappa))
+    elif shape == "three rings":
+        count, radius = int(rng.integers(7, 10)), rng.uniform(1.0, 1.25)
+        centres = _circle(3, radius * rng.uniform(1.75, 2.0), rotation)
+        rest = np.vstack([_circle(count, radius, rng.uniform(0, 2 * np.pi), c) for c in centres])
+        for n in range(3):
+            hoop(n * count, count, stiffness, brace)
+        for n in range(3):                           # three links between each pair of rings
+            a, b = np.arange(count) + n * count, np.arange(count) + (n + 1) % 3 * count
+            gap = np.linalg.norm(rest[a][:, None] - rest[b][None], axis=2)
+            for flat in np.argsort(gap, axis=None)[:3]:
+                i, j = np.unravel_index(flat, gap.shape)
+                edges.append((int(a[i]), int(b[j]), 1.5 * stiffness))
+        centre = len(rest)                           # and a hub, or they fold onto each other
+        rest = np.vstack([rest, [[0.0, 0.0]]])
+        inward = np.linalg.norm(rest[:-1], axis=1).reshape(3, count).argmin(axis=1)
+        edges += [(int(i) + n * count, centre, 1.5 * stiffness) for n, i in enumerate(inward)]
+    else:
+        count = int(rng.integers(10, 21))
+        rest = _circle(count, rng.uniform(2.4, 3.6), rotation)
+        hoop(0, count, stiffness, brace)
+    masses = np.full(len(rest), rng.uniform(0.75, 1.25))
+    if shape == "wheel":
+        masses[-1] *= rng.uniform(2, 4)
+    elif rng.random() < 0.5:                         # one or two heavy beads break the symmetry
+        masses[rng.choice(len(rest), int(rng.integers(1, 3)), replace=False)] *= rng.uniform(2.5, 4)
+    return rest, masses, edges
+
+
+def ring_scene(rng: np.random.Generator | None = None, *, shape: str | None = None):
+    """Free elastic rings in a horizontal plane.
+
+    Without ``rng``: the fixed 12-mass preview. Otherwise one of RING_SHAPES,
+    squeezed, spinning and ringing in a random mode, so that it changes shape.
+    """
+    if rng is None:
+        rest = _circle(12, 2.7)
+        initial = rest * (1.24, 0.83)
+        initial[2] += [0.15, 0.22]
+        velocity = 0.24 * np.column_stack([-initial[:, 1], initial[:, 0]])
+        velocity[1] += (0.45, -0.2)
+        velocity -= velocity.mean(axis=0)
+        shape, masses, damping = "circle", np.ones(12), 0.012
+        edges = [(i, (i + step) % 12, k) for i in range(12) for step, k in ((1, 9.0), (2, 2.5))]
+    else:
+        shape = str(rng.choice(RING_SHAPES)) if shape is None else shape
+        stiffness = rng.uniform(8, 18)
+        rest, masses, edges = _ring_layout(rng, shape, stiffness, stiffness * rng.uniform(0.2, 0.45))
+        initial = rest * (rng.uniform(1.08, 1.3), rng.uniform(0.75, 0.95))
+        radius, angle = np.hypot(*initial.T), np.arctan2(initial[:, 1], initial[:, 0])
+        spin = rng.choice([-1, 1]) * rng.uniform(0.15, 0.5)
+        velocity = spin * np.column_stack([-initial[:, 1], initial[:, 0]])
+        mode, phase = int(rng.integers(2, 6)), rng.uniform(0, 2 * np.pi)
+        swing = rng.uniform(0.6, 1.2) if shape == "three rings" else rng.uniform(1.0, 2.2)
+        kick = swing * np.cos(mode * angle + phase) * (radius > 1e-6)
+        velocity += kick[:, None] * np.column_stack([np.cos(angle), np.sin(angle)])
+        velocity -= np.average(velocity, axis=0, weights=masses)   # it stays in the picture
+        damping = rng.uniform(0.005, 0.015)
+    chains = [{"N": 0, "pivot": p, "pivot_mass": float(m), "pivot_velocity0": v, "shape": shape}
+              for p, m, v in zip(initial, masses, velocity)]
     springs, connections = [], []
-    for i in range(count):
-        for step, kappa in ((1, stiffness), (2, brace)):
-            j = (i + step) % count
-            _edge(springs, connections, i, j, np.linalg.norm(rest[i] - rest[j]), kappa)
+    for a, b, kappa in edges:
+        _edge(springs, connections, a, b, np.linalg.norm(rest[a] - rest[b]), kappa)
     return dict(chains=chains, springs=springs, connections=connections, g=0, d=float(damping))
 
 

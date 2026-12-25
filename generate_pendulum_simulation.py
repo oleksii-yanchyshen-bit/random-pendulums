@@ -19,8 +19,9 @@ by chains around a circle). Random elastic nets (scattered masses,
 often around a hole) come up too. The older rings of spring-coupled pendulums
 (--scene pendulum_ring) are available but not drawn at random.
 
-Some days are special (see occasions.py): on birthdays of physicists and
-philosophers, twelve festivals and from 24 December to 7 January a painted scene replaces the random one.
+Some days are special (see occasions.py): on birthdays of scientists,
+philosophers and artists, on festivals, themed days and Sundays, and from 24 December
+to 7 January a painted scene replaces the random one.
 Without Telegram credentials, the script just writes an MP4 to disk.
 --no-post always keeps the result local, even with credentials set.
 
@@ -105,10 +106,8 @@ def select_scene(rng: np.random.Generator, requested: str = "random") -> str:
 
 
 def select_for_occasion(rng: np.random.Generator, occasion: Occasion) -> str:
-    if occasion.festival:
-        return occasion.festival
-    if occasion.person in SIGNATURE:
-        return SIGNATURE[occasion.person]
+    if occasion.scene:
+        return occasion.scene
     family = BIRTHDAY_SCENES if occasion.kind == "birthday" else HOLIDAY_SCENES
     names = list(family)
     if occasion.person and PEOPLE[occasion.person].died:
@@ -130,7 +129,7 @@ def scene_title(scene: str, params: dict) -> str | None:
     if scene == "pendulum":
         return None
     count = len(params["chains"])
-    detail = {"ring": f"{count} masses | horizontal plane",
+    detail = {"ring": f"{count} masses | {params['chains'][0].get('shape', 'circle')}, horizontal plane",
               "mesh": f"{count} nodes | {_mesh_supports(params)}",
               "pendulum_ring": f"{count} chains | elastic connections",
               "net": f"{count} masses | 2 moving supports, 1 fixed",
@@ -689,10 +688,12 @@ def main(argv=None) -> int:
     if args.person:                          # an explicit portrait, maybe on somebody else's day
         occasions = [o for o in occasions if o.person == args.person]
     elif args.scene != "random":             # one scene, one post: its owner's if they are there
-        occasions.sort(key=lambda o: args.scene not in (SIGNATURE.get(o.person), o.festival))
+        occasions.sort(key=lambda o: args.scene != o.scene)
         occasions = occasions[:1]
     base, ext = os.path.splitext(args.output or f"pendulum_{int(time.time())}.mp4")
-    code, used = 0, set()
+    code = 0
+    # Scenes that the day has already settled, so that a drawn one differs from them.
+    used = {o.scene for o in occasions if o.scene}
     for i, occasion in enumerate(occasions or [None]):
         # A failed post must not take the day's other one with it.
         code = max(code, make_post(args, occasion, f"{base}.{i + 1}{ext}" if i else base + ext, used))
@@ -717,7 +718,7 @@ def make_post(args, occasion: Optional[Occasion], out_path: str, used: set) -> i
     elif occasion or args.person:
         wanted = occasion or Occasion("birthday", args.person)
         scene = select_for_occasion(scene_rng, wanted)
-        while scene in used:
+        while scene in used and not wanted.scene:
             scene = select_for_occasion(scene_rng, wanted)
     else:
         scene = select_scene(scene_rng)
@@ -725,7 +726,9 @@ def make_post(args, occasion: Optional[Occasion], out_path: str, used: set) -> i
     person = None
     if scene in BIRTHDAY_SCENES or scene in SIGNATURE_SCENES:
         owner = next((key for key, name in SIGNATURE.items() if name == scene), "witten")
-        person = args.person or (occasion and occasion.person) or owner
+        person = args.person or (occasion.person if occasion else owner)
+        if args.scene != "random":
+            person = person or owner
     elif scene == "pi_day":                  # Einstein's birthday
         person = args.person or (occasion and occasion.person)
     log.info("Scene: %s%s", scene, f" ({person})" if person else "")
@@ -816,7 +819,7 @@ def make_post(args, occasion: Optional[Occasion], out_path: str, used: set) -> i
     log.info("Rendering animation to %s", out_path)
     t0 = time.time()
     if scene in PAINTED_SCENES:
-        birthday = bool(person and occasion and occasion.person == person)
+        birthday = bool(person and occasion and occasion.kind == "birthday" and occasion.person == person)
         fig = None
         actual_path = render_painted(
             scene, chosen_params["painted"], chosen, out_path, person=person,

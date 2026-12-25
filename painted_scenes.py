@@ -63,6 +63,7 @@ from painting import (
     varenyk,
 )
 from pendulum_system import _find_ffmpeg, _link_positions
+from artists import ARTISTS, Sheet, outline as _outline
 from portraits import LOOKS, party_hat, portrait
 from styles import STYLES
 
@@ -1252,6 +1253,401 @@ def butterfly(rng):
     return s
 
 
+# --------------------------------------------------------------------------- #
+# Motion: Sundays                                                             #
+# --------------------------------------------------------------------------- #
+
+
+def hammock(rng):
+    """An elastic hammock between two swaying trees, with somebody asleep in it."""
+    s, k, n = Scene(g=5.0, d=0.02, half=5.5), rng.uniform(0.85, 1.25), 13
+    X = np.linspace(-3.9, 3.9, n)
+    sag = 2.3 * (1 - (X / 3.9) ** 2)
+    s.net = [
+        [s.node((x, 1.5 - y - 0.75 * row), 0.1, 0.12) for x, y in zip(X, sag)] for row in (0, 1)
+    ]
+    for row in s.net:
+        for i in range(n - 1):
+            s.edge(row[i], row[i + 1], 300 * k, "loop")
+        for i in range(n - 2):
+            s.edge(row[i], row[i + 2], 60 * k, "hide")
+    for i in range(n):
+        s.edge(s.net[0][i], s.net[1][i], 160 * k, "web")
+        if i < n - 1:
+            s.edge(s.net[0][i], s.net[1][i + 1], 70 * k, "hide")
+            s.edge(s.net[1][i], s.net[0][i + 1], 70 * k, "hide")
+    freq = rng.uniform(0.3, 0.38)
+    s.posts = []
+    for j, x in enumerate((-4.6, 4.6)):
+        a = s.node((x, 1.75), 0.2)
+        s.drive[a] = ((0.3, 0.22), (freq, 2 * freq), (0, j))
+        for row in s.net:
+            s.edge(a, row[-j], 260 * k, "string")
+        s.posts.append(a)
+    s.sleeper = [
+        s.node(p, 0.3, m) for p, m in (((-1.75, 0.35), 0.5), ((0, -0.1), 0.6), ((1.75, 0.1), 0.3))
+    ]
+    for q, places in zip(s.sleeper, ((1, 3, 5), (4, 6, 8), (7, 9, 11))):
+        for i in places:
+            s.edge(q, s.net[0][i], 90 * k, "hide")
+        s.vel[q] = rng.uniform(-1.5, 1.5, 2)
+    for a, b in zip(s.sleeper, s.sleeper[1:]):
+        s.edge(a, b, 120 * k, "hide")
+    for i, v in enumerate(X):
+        for row in s.net:
+            s.vel[row[i]] = (0, 1.6 * np.sin(np.pi * (v + 3.9) / 3.9))
+    for i in (2, 4, 6, 8, 10):
+        s.bob(s.net[1][i], rng, 0.5)
+    return s
+
+
+def varenyky(rng):
+    """A huge varenyk on springs over a plate, with two small ones."""
+
+    def dumpling(n, a, b):
+        t = np.pi / 2 - 2 * np.pi * np.arange(n) / n
+        y = np.sin(t)
+        return np.column_stack([a * np.cos(t), np.where(y > 0, b * y, 0.4 * b * y) - 0.25 * b])
+
+    places = ((-3.9, 1.7), (3.9, 1.7))
+    return _family(rng, dumpling(24, 2.9, 2.3), dumpling(12, 1.2, 1.0), places, y=0.2, half=5.7)
+
+
+_LAUNDRY = [  # outlines from the top middle, clockwise, mirror-symmetric
+    [(0, 0.8), (0.55, 1), (1.2, 0.45), (0.9, 0), (0.6, 0.2), (0.6, -1.2)],
+    [(0, 1), (0.6, 1), (0.7, 0), (0.75, -1.3), (0.25, -1.3), (0.12, -0.1)],
+    [(0, 0.9), (0.4, 1), (0.6, 0.6), (0.4, 0.1), (0.75, -0.6), (1.05, -1.3)],
+]
+
+
+def laundry(rng):
+    """A washing line in the wind: elastic clothes on a springy rope."""
+    s, k, n = Scene(g=3.5, d=0.02, half=5.5), rng.uniform(0.85, 1.25), 17
+    X = np.linspace(-4.9, 4.9, n)
+    s.slack = {"wire": 0.95}
+    s.rope = [s.node((x, 3.3 - 0.5 * (1 - (x / 4.9) ** 2)), 0.1, 0.14) for x in X]
+    for a, b in zip(s.rope, s.rope[1:]):
+        s.edge(a, b, 420 * k, "wire")
+    for j, q in enumerate((s.rope[0], s.rope[-1])):
+        s.drive[q] = ((0.2, 0.3), (rng.uniform(0.35, 0.45), rng.uniform(0.6, 0.75)), (0, j))
+    s.hubs, s.skins = [], []
+    wind = rng.uniform(1.6, 2.6) * rng.choice((-1, 1))
+    for j, x in enumerate((-3.1, 0, 3.1)):
+        right = np.array(_LAUNDRY[j]) * (1.25, 1.35)
+        # the lower middle joins the two halves
+        low = np.array([[0, right[-1][1] if j != 1 else 0.05]])
+        P = np.vstack([right, low, (right[1:] * (-1, 1))[::-1]])
+        hub = s.node((x, 0.95), 0.3, 0.35)
+        L = _skin(s, hub, P, 0.9 * k, 1.8, rng)
+        for q in L:
+            s.vel[q] = s.vel[q] + np.array([wind * (3.3 - s.pts[q][1]) / 2.5, 0])
+        for q in (L[1], L[-1]):
+            near = np.argsort([np.hypot(*(s.pts[m] - s.pts[q])) for m in s.rope])[:2]
+            for m in near:
+                s.edge(q, s.rope[m], 90 * k, "hide")
+            s.edge(q, s.rope[near[0]], 60 * k, "peg")
+        for q in (L[4], L[-4]) if j != 1 else (L[3], L[-3]):
+            s.bob(q, rng, 0.42)
+        s.hubs.append(hub)
+        s.skins.append(L)
+    return s
+
+
+def basquiat(rng):
+    """An elastic skull between two crowns."""
+    half = [(0, 1), (0.35, 0.2), (1, 0.95), (0.95, 0), (0.9, -0.7), (0.45, -0.75), (0, -0.75)]
+    crown = np.array(half + [(-x, y) for x, y in half[5:0:-1]])
+    skull = _oval(24, 2.3, 2.6, -0.2)
+    return _family(rng, skull, crown, ((-4.0, 1.4), (4.0, 1.4)), y=-0.3, half=5.7)
+
+
+def bosch(rng):
+    """An egg on legs between two giant strawberries."""
+    side = _oval(12, 0.95, 1.1, -0.22)
+    return _family(rng, _oval(24, 2.5, 1.9), side, ((-4.0, 1.0), (4.0, 1.0)), y=0.1, half=5.8)
+
+
+def kandinsky(rng):
+    """Circles, a triangle and a square that pull at each other."""
+    s, k = Scene(g=1.0, d=0.012, half=5.5), rng.uniform(0.85, 1.25)
+
+    triangle = _polygon([(0, 1.7), (1.6, -1.1), (-1.6, -1.1)])
+    square = _polygon([(-0.9, 0.9), (0.9, 0.9), (0.9, -0.9), (-0.9, -0.9)])
+    s.hubs, s.skins = [], []
+    for j, (p, P) in enumerate(
+        (
+            ((-1.7, 1.6), _oval(20, 1.9, 1.9)),
+            ((2.3, -1.3), triangle),
+            ((-2.6, -2.7), square),
+            ((3.1, 3.0), _oval(12, 1.0, 1.0)),
+            ((0.1, -3.6), _oval(12, 0.75, 0.75)),
+        )
+    ):
+        hub = s.node(p, 0.3, 0.8)
+        if j < 3:
+            s.drive[hub] = (
+                (0.45, 0.35),
+                (rng.uniform(0.3, 0.45), rng.uniform(0.5, 0.65)),
+                (j, 2 * j),
+            )
+        else:
+            s.vel[hub] = rng.uniform(-2, 2, 2)
+        s.hubs.append(hub)
+        s.skins.append(_skin(s, hub, P, 0.8 * k, 2.6, rng))
+    for a, b in ((0, 1), (0, 2), (0, 3), (1, 3), (1, 4), (2, 4)):
+        near = lambda L, q: min(L, key=lambda m: np.hypot(*(s.pts[m] - s.pts[q])))
+        s.edge(near(s.skins[a], s.hubs[b]), near(s.skins[b], s.hubs[a]), 30, "string")
+    for L, places in zip(s.skins, ((5, 15), (4, 8), (9,), (3,), ())):
+        for i in places:
+            s.bob(L[i], rng, 0.55)
+    return s
+
+
+def horndeski(rng):
+    """Two spiral arms wound around a star, and three vortices that they drag along."""
+    s, k, n = Scene(g=1.0, d=0.008, half=5.6), rng.uniform(0.85, 1.25), 14
+    c, spin = s.node((0, 0), 0.4, 2.0), rng.uniform(0.7, 1.0)
+    s.drive[c] = ((0.35, 0.3), (rng.uniform(0.4, 0.5), rng.uniform(0.65, 0.75)), (0, 0))
+    turn = lambda p: spin * np.array([-p[1], p[0]])
+    s.arms = []
+    for j in range(2):
+        u = np.arange(1, n + 1) / n
+        arm = [s.node((0.9 + 2.5 * v) * _unit(np.pi * j - 4.2 * v), 0.1, 0.13) for v in u]
+        for a, b in zip([c, *arm], arm):
+            s.edge(a, b, 230 * k, "arm")
+        for a, b in zip([c, *arm], arm[1:]):
+            s.edge(a, b, 90 * k, "hide")
+        for i, q in enumerate(arm):
+            s.edge(c, q, 26 * k, "hide")
+            s.vel[q] = turn(s.pts[q]) + 1.5 * np.sin(1.1 * i + j) * _unit(np.pi * j - 4.2 * u[i])
+        for i in (6, 10, 13):
+            s.bob(arm[i], rng, 0.5)
+        s.arms.append(arm)
+    for a, b in zip(*s.arms):
+        s.edge(a, b, 14 * k, "hide")
+    s.hubs, s.skins = [], []
+    for j, (x, y, r) in enumerate(((-4.0, 3.6, 0.95), (4.1, 3.2, 0.8), (3.7, -3.8, 0.9))):
+        hub = s.node((x, y), 0.3, 0.7)
+        s.drive[hub] = ((0.3, 0.3), (rng.uniform(0.35, 0.5), rng.uniform(0.5, 0.65)), (j, 0))
+        L = _skin(s, hub, _oval(12, r, r), 0.7 * k, 2.0, rng)
+        near = lambda q: np.hypot(*(s.pts[q] - s.pts[hub]))
+        s.edge(
+            min(L, key=lambda q: np.hypot(*s.pts[q])),
+            min(s.arms[0] + s.arms[1], key=near),
+            16,
+            "string",
+        )
+        s.hubs.append(hub)
+        s.skins.append(L)
+    return s
+
+
+def _polygon(corners, n=12):
+    """n points along the sides of a polygon."""
+    c = np.array([*corners, corners[0]], float)
+    u = np.arange(n) * len(corners) / n
+    i = u.astype(int)
+    return c[i] + (u - i)[:, None] * (c[i + 1] - c[i])
+
+
+def _turned(P, a):
+    return P @ np.array([[np.cos(a), np.sin(a)], [-np.sin(a), np.cos(a)]])
+
+
+def malevich(rng):
+    """Weightless quadrilaterals: a black square holds the rest on springs."""
+    s, k = Scene(g=0.6, d=0.01, half=5.5), rng.uniform(0.85, 1.25)
+    box = lambda w, h, a, n=12: _turned(_polygon([(-w, h), (w, h), (w, -h), (-w, -h)], n), a)
+    s.hubs, s.skins = [], []
+    for j, (p, P) in enumerate(
+        (
+            ((-0.6, 0.8), box(2.0, 2.0, 0.10, 20)),
+            ((3.0, -2.2), box(0.95, 0.95, -0.25)),
+            ((3.5, 2.2), box(0.45, 1.5, 0.5)),
+            ((-3.6, -2.9), box(1.3, 0.35, 0.45)),
+            ((0.3, -3.6), box(1.5, 0.28, -0.2)),
+            ((-4.3, 3.3), box(0.5, 0.5, 0.3)),
+        )
+    ):
+        hub = s.node(p, 0.3, 0.8)
+        if j < 3:
+            s.drive[hub] = ((0.4, 0.35), (rng.uniform(0.3, 0.42), rng.uniform(0.5, 0.62)), (j, j))
+        else:
+            s.vel[hub] = rng.uniform(-1.6, 1.6, 2)
+        s.hubs.append(hub)
+        s.skins.append(_skin(s, hub, P, 0.9 * k, 1.9, rng))
+    near = lambda L, q: min(L, key=lambda m: np.hypot(*(s.pts[m] - s.pts[q])))
+    for a, b in ((0, 1), (0, 2), (0, 3), (0, 5), (1, 4), (3, 4), (1, 2)):
+        s.edge(near(s.skins[a], s.hubs[b]), near(s.skins[b], s.hubs[a]), 28, "string")
+    for L, i in (
+        (s.skins[1], 6),
+        (s.skins[2], 0),
+        (s.skins[3], 9),
+        (s.skins[4], 6),
+        (s.skins[0], 10),
+    ):
+        s.bob(L[i], rng, 0.55)
+    return s
+
+
+def mondrian(rng):
+    """A picture on an elastic lattice; its corners are pulled about."""
+    s, k = Scene(g=1.0, d=0.012, half=5.4), rng.uniform(0.85, 1.25)
+    X, Y = (-4.3, -3.0, -1.3, 1.5, 3.1, 4.3), (4.3, 3.1, 1.7, -1.2, -2.7, -3.9)
+    s.grid = G = [[s.node((x, y), 0.1, 0.22) for x in X] for y in Y]
+    phase = rng.uniform(0, 6.28, 2)
+    for i in range(6):
+        for j in range(6):
+            q = G[i][j]
+            if j < 5:
+                s.edge(q, G[i][j + 1], 130 * k, "line")
+            if i < 5:
+                s.edge(q, G[i + 1][j], 130 * k, "line")
+            if i < 5 and j < 5:
+                s.edge(q, G[i + 1][j + 1], 34 * k, "hide")
+                s.edge(G[i + 1][j], G[i][j + 1], 34 * k, "hide")
+            s.vel[q] = 1.9 * np.array(
+                [np.sin(1.3 * Y[i] + phase[0]), np.sin(1.3 * X[j] + phase[1])]
+            )
+    freq = rng.uniform(0.35, 0.45)
+    for n, (i, j) in enumerate(((0, 0), (0, 5), (5, 0), (5, 5))):
+        s.drive[G[i][j]] = ((0.3, 0.3), (freq, 1.4 * freq), (n, 2 * n))
+    for j in (1, 2, 3, 4):
+        s.bob(G[5][j], rng, 0.45)
+    for i, j in ((1, 5), (3, 0)):
+        s.bob(G[i][j], rng, 0.4)
+    return s
+
+
+def dali(rng):
+    """A big soft clock and two small ones."""
+    main, side = _oval(24, 2.35, 2.6, -0.06), _oval(12, 1.2, 0.95, -0.15)
+    return _family(rng, main, side, ((-4.0, 1.2), (4.0, 1.2)), g=5.5, half=5.7)
+
+
+def klimt(rng):
+    """A golden robe between two discs."""
+    robe, side = _oval(24, 2.7, 2.5, 0.28), _oval(12, 0.95, 0.95)
+    return _family(rng, robe, side, ((-4.0, 1.0), (4.0, 1.0)), y=-1.5, half=5.8)
+
+
+def kahlo(rng):
+    """A heart on arteries between two halves of fruit."""
+    a = 2 * np.pi * np.arange(24) / 24
+    y = 13 * np.cos(a) - 5 * np.cos(2 * a) - 2 * np.cos(3 * a) - np.cos(4 * a)
+    heart = np.column_stack([1.55 * np.sin(a) ** 3, 1.55 * (y + 2) / 15])
+    side = _oval(12, 1.05, 0.85)
+    return _family(rng, heart, side, ((-4.1, -0.4), (4.1, -0.4)), g=3.0, y=-2.5, half=5.8)
+
+
+def prymachenko(rng):
+    """An improbable beast between two flowers as big as itself."""
+    beast, side = _oval(24, 2.7, 1.65), _oval(12, 0.9, 0.9)
+    return _family(rng, beast, side, ((-4.1, 1.9), (4.1, 1.9)), y=-0.5, half=5.8)
+
+
+def hokusai(rng):
+    """An elastic wave with claws of foam over a small boat."""
+    s, k = Scene(g=2.0, d=0.015, half=5.6), rng.uniform(0.85, 1.25)
+    hub = s.node((-1.9, -0.3), 0.4, 2.0)
+    s.drive[hub] = ((0.55, 0.4), (rng.uniform(0.3, 0.4), rng.uniform(0.55, 0.7)), (0, 1))
+    wave = np.array(
+        [(-3.6, -3.4), (-3.6, -1.5), (-3.3, 0.4), (-2.6, 2.1), (-1.4, 3.3), (0.1, 3.8), (1.6, 3.6)]
+        + [(2.8, 2.8), (3.5, 1.7), (2.6, 2.0), (1.7, 1.9), (0.9, 1.1), (0.6, -0.1), (0.9, -1.4)]
+        + [(1.8, -2.5), (3.0, -3.2), (1.0, -3.6), (-1.4, -3.6)]
+    )
+    s.hubs, s.skins = [hub], [_skin(s, hub, wave, 0.8 * k, 1.7, rng)]
+    boat = s.node((2.9, -2.4), 0.3, 1.2)
+    hull = _polygon([(-1.7, 0.45), (1.7, 0.45), (1.05, -0.45), (-1.05, -0.45)])
+    s.hubs.append(boat)
+    s.skins.append(_skin(s, boat, hull, k, 0.8, rng))
+    for x, j in ((1.2, 0), (4.8, 1)):  # the swell under the boat
+        a = s.node((x, -4.6), 0.15)
+        s.drive[a] = ((0.3, 0.45), (rng.uniform(0.35, 0.45), rng.uniform(0.5, 0.6)), (j, 1.5 * j))
+        s.edge(a, s.skins[1][8 if j == 0 else 6], 60 * k, "hide")
+        s.edge(a, boat, 50 * k, "hide")
+    s.edge(s.skins[0][8], s.skins[1][3], 10, "string")
+    s.edge(s.skins[0][14], s.skins[1][0], 16, "string")
+    for i in (5, 7, 8, 10):
+        s.bob(s.skins[0][i], rng, 0.5)
+    for i in (3, 0):
+        s.bob(s.skins[1][i], rng, 0.4)
+    return s
+
+
+def starry(rng):
+    """Six stars that stir the night, a cypress and somebody watching."""
+    s, k = Scene(g=1.5, d=0.012, half=5.6), rng.uniform(0.85, 1.25)
+    s.hubs, s.skins = [], []
+    for j, (x, y, r) in enumerate(
+        (
+            (3.7, 3.6, 1.15),
+            (-1.0, 3.7, 0.8),
+            (1.3, 3.9, 0.6),
+            (-2.5, 1.3, 0.7),
+            (0.6, 1.5, 0.95),
+            (4.0, 0.7, 0.7),
+        )
+    ):
+        hub = s.node((x, y), 0.3, 0.7)
+        s.drive[hub] = ((0.3, 0.3), (rng.uniform(0.35, 0.5), rng.uniform(0.5, 0.65)), (j, 2 * j))
+        s.hubs.append(hub)
+        s.skins.append(_skin(s, hub, _oval(12, r, r), 0.7 * k, 1.9, rng))
+    c = s.node((1.2, -2.3), 0.4, 2.0)
+    s.c = c
+    s.drive[c] = ((0.35, 0.25), (rng.uniform(0.4, 0.5), rng.uniform(0.6, 0.7)), (0, 0))
+    low = lambda L: min(L, key=lambda q: s.pts[q][1])
+    for j in (3, 4, 5):
+        s.edge(low(s.skins[j]), c, 16, "string")
+    for a, b in ((0, 2), (2, 1), (1, 3), (0, 5)):
+        near = lambda L, q: min(L, key=lambda m: np.hypot(*(s.pts[m] - s.pts[q])))
+        s.edge(near(s.skins[a], s.hubs[b]), near(s.skins[b], s.hubs[a]), 14, "string")
+    Y = np.linspace(-5.2, 4.0, 10)  # the cypress: two elastic strands joined at the top
+    s.tree = []
+    for side in (-1, 1):
+        width = 0.95 * np.sin(np.pi * (0.22 + 0.78 * (Y + 5.2) / 9.2)) ** 0.8
+        s.tree.append([s.node((-4.35 + side * w, y), 0.1, 0.12) for y, w in zip(Y, width + 0.03)])
+    A, B = s.tree
+    for i in range(10):
+        s.edge(A[i], B[i], 160 * k, "hide")
+        if i < 9:
+            s.edge(A[i], A[i + 1], 260 * k, "loop")
+            s.edge(B[i], B[i + 1], 260 * k, "loop")
+            s.edge(A[i], B[i + 1], 130 * k, "hide")
+            s.edge(B[i], A[i + 1], 130 * k, "hide")
+        for q in (A[i], B[i]):
+            s.vel[q] = (1.7 * np.sin(0.35 * i), 0)
+    for q in (A[0], B[0]):
+        s.drive[q] = ((0.08, 0.02), (rng.uniform(0.4, 0.5), 0.5), (0, 0))
+    s.bob(A[9], rng, 0.4)
+    for j in (0, 1, 4, 5):
+        s.bob(low(s.skins[j]), rng, 0.45)
+    return s
+
+
+def fountain(rng):
+    """Skovoroda's fountain: vessels of every size, and all of them full."""
+    s, k = Scene(g=5.0, d=0.02, half=5.6), rng.uniform(0.85, 1.25)
+    c = s.node((0, -1.3), 0.4, 2.0)
+    s.drive[c] = ((0.4, 0.3), (rng.uniform(0.4, 0.5), rng.uniform(0.65, 0.75)), (0, 0))
+    s.vessels, s.widths = [], (0.55, 1.15, 0.8, 0.45, 1.0, 0.65)
+    freq = rng.uniform(0.3, 0.4)
+    places = ((-4.5, 1.1), (-3.0, -1.6), (-1.75, 1.7), (1.75, 1.7), (3.1, -1.4), (4.5, 1.1))
+    for j, ((x, y), w) in enumerate(zip(places, s.widths)):
+        a = s.node((x, 5.2), 0.15)
+        s.drive[a] = ((0.35, 0.25), (freq, rng.uniform(0.55, 0.7)), (0.5 * j, j))
+        q = s.node((x, y), 0.3, 0.35 + 0.6 * w)
+        s.edge(a, q, 26 * k * (0.6 + w), "coil")
+        s.vel[q] = rng.uniform(-2.0, 2.0, 2)
+        s.bob(q, rng, 0.55)
+        s.vessels.append(q)
+    for a, b in zip(s.vessels, s.vessels[1:]):
+        s.edge(a, b, 9 * k, "web")
+    for j in (1, 4):
+        s.edge(s.vessels[j], c, 14, "string")
+    return s
+
+
 BIRTHDAY_SCENES = {
     "strings": strings,
     "knot": knot,
@@ -1282,6 +1678,17 @@ SIGNATURE_SCENES = {  # drawn for one person only, see occasions.SIGNATURE
     "collage": collage,
     "duckrabbit": duckrabbit,
     "ladder": ladder,
+    "fountain": fountain,
+    "basquiat": basquiat,
+    "kandinsky": kandinsky,
+    "malevich": malevich,
+    "mondrian": mondrian,
+    "starry": starry,
+    "dali": dali,
+    "klimt": klimt,
+    "prymachenko": prymachenko,
+    "kahlo": kahlo,
+    "hokusai": hokusai,
 }
 FESTIVAL_SCENES = {  # one scene per festival in occasions.FESTIVALS
     "valentine": valentine,
@@ -1297,7 +1704,20 @@ FESTIVAL_SCENES = {  # one scene per festival in occasions.FESTIVALS
     "vyshyvanka": vyshyvanka,
     "mykolai": mykolai,
 }
-PAINTED_SCENES = {**BIRTHDAY_SCENES, **SIGNATURE_SCENES, **HOLIDAY_SCENES, **FESTIVAL_SCENES}
+SUNDAY_SCENES = {
+    "hammock": hammock,
+    "varenyky": varenyky,
+    "laundry": laundry,
+    "bosch": bosch,
+    "horndeski": horndeski,
+}
+PAINTED_SCENES = {
+    **BIRTHDAY_SCENES,
+    **SIGNATURE_SCENES,
+    **HOLIDAY_SCENES,
+    **FESTIVAL_SCENES,
+    **SUNDAY_SCENES,
+}
 
 # Four formulas per person; the first is the long one.
 FORMULAS = dict(
@@ -1454,6 +1874,102 @@ FORMULAS = dict(
         r"$\delta(x)$",
         r"$eg=n\hbar c/2$",
     ),
+    hawking=(
+        r"$S=\frac{kc^3A}{4G\hbar}$",
+        r"$T=\hbar c^3/8\pi GMk$",
+        r"$\Delta A\geq 0$",
+        r"$|\Psi\rangle$",
+    ),
+    beauvoir=(r"$x\neq\bar{x}$", r"$1949$", r"$1\neq 2$", r"$x\to x'$"),
+    prymachenko=(r"$\forall$", r"$\heartsuit$", r"$\infty$", r"$\exists$"),
+    boltzmann=(r"$S=k\,\log W$", r"$e^{-E/kT}$", r"$dH/dt\leq 0$", r"$\sigma T^4$"),
+    schopenhauer=(
+        r"$\leftarrow\,0\,\rightarrow$",
+        r"$T=2\pi\sqrt{\ell/g}$",
+        r"$-\infty$",
+        r"$\neg x$",
+    ),
+    malevich=(r"$\blacksquare$", r"$0.10$", r"$\blacksquare$", r"$+$"),
+    mondrian=(r"$x\perp y$", r"$90^\circ$", r"$+\;-$", r"$\blacksquare$"),
+    banach=(r"$\|Tx-Ty\|\leq q\,\|x-y\|$", r"$\|x+y\|\leq\|x\|+\|y\|$", r"$1=1+1$", r"$T(x)=x$"),
+    vangogh=(r"$\nabla\times v$", r"$E(k)\sim k^{-5/3}$", r"$\odot$", r"$\star$"),
+    kant=(r"$7+5=12$", r"$a\,priori$", r"$15:30$", r"$x=\,?$"),
+    planck=(
+        r"$E=h\nu$",
+        r"$u=\frac{8\pi h\nu^3/c^3}{e^{h\nu/kT}-1}$",
+        r"$\ell_P=\sqrt{\hbar G/c^3}$",
+        r"$n=1,2,3\ldots$",
+    ),
+    gauss=(
+        r"$\int K\,dA=2\pi\chi$",
+        r"$e^{-x^2/2}$",
+        r"$1+2+\ldots+100=5050$",
+        r"$\nabla\cdot E=\rho$",
+    ),
+    kierkegaard=(r"$A\vee B$", r"$x\to\,!$", r"$\frac{1}{0}$", r"$A\;/\;B$"),
+    hume=(r"$P(x_{n+1})=\,?$", r"$A,B\;A,B$", r"$is\neq ought$", r"$n\to n+1\,?$"),
+    dali=(r"$t\to\infty$", r"$\int dt$", r"$\sim$", r"$\approx$"),
+    maxwell=(
+        r"$\partial_\mu F^{\mu\nu}=J^\nu$",
+        r"$c=1/\sqrt{\varepsilon_0\mu_0}$",
+        r"$\nabla\cdot B=0$",
+        r"$f(v)\sim v^2e^{-v^2}$",
+    ),
+    latour=(r"$A\leftrightarrow B\leftrightarrow C$", r"$F=-kx$", r"$\sum_{ij}k_{ij}$", r"$n^2$"),
+    turing=(r"$\partial_tu=D\nabla^2u+f(u,v)$", r"$H(H)=\,?$", r"$0110\,1001$", r"$|Tape|=\infty$"),
+    kahlo=(r"$\heartsuit$", r"$\infty$", r"$1+1$", r"$\sim$"),
+    klimt=(r"$\varphi=1.618\ldots$", r"$Au$", r"$r=ae^{b\theta}$", r"$\circ$"),
+    penrose=(
+        r"$\varphi=\frac{1+\sqrt{5}}{2}$",
+        r"$Z^\alpha=(\omega^A,\pi_{A'})$",
+        r"$\theta\to-\infty$",
+        r"$72^\circ$",
+    ),
+    schrodinger=(
+        r"$i\hbar\,\partial_t\psi=H\psi$",
+        r"$\frac{1}{\sqrt{2}}(|0\rangle+|1\rangle)$",
+        r"$|\psi|^2$",
+        r"$H\psi=E\psi$",
+    ),
+    bohr=(r"$E_n=-13.6/n^2$", r"$L=n\hbar$", r"$h\nu=E_2-E_1$", r"$a_0=0.53$"),
+    arendt=(r"$1+1+1\ldots$", r"$\forall\,x\;?$", r"$1958$", r"$x\neq y$"),
+    chandrasekhar=(r"$M<1.44\,M_\odot$", r"$P\sim\rho^{4/3}$", r"$GM^2/R$", r"$r_s=2M$"),
+    hokusai=(r"$\omega^2=gk$", r"$36$", r"$\sim\sim$", r"$\nabla\cdot v=0$"),
+    curie=(
+        r"$N=N_0e^{-\lambda t}$",
+        r"$\alpha,\,\beta,\,\gamma$",
+        r"$Ra,\;Po$",
+        r"$t_{1/2}=\ln 2/\lambda$",
+    ),
+    camus=(r"$\sum\Delta h=0$", r"$mgh$", r"$mgh$", r"$n\to n+1$"),
+    spinoza=(r"$1=\infty$", r"$Q.E.D.$", r"$x\subset 1$", r"$\exists!$"),
+    skovoroda=(r"$V_1\neq V_2\neq V_3$", r"$V_i/V_i=1$", r"$=$", r"$\neq$"),
+    heisenberg=(
+        r"$\Delta x\,\Delta p\geq\hbar/2$",
+        r"$qp-pq=i\hbar$",
+        r"$S_{fi}$",
+        r"$H=-J\sum\sigma_i\sigma_j$",
+    ),
+    lovelace=(
+        r"$\frac{x}{e^x-1}=\sum B_n\frac{x^n}{n!}$",
+        r"$B_7$",
+        r"$V_1\times V_2\to V_4$",
+        r"$n:=n+1$",
+    ),
+    kandinsky=(r"$\cdot\;-\;\blacksquare$", r"$\circ$", r"$\triangle$", r"$\perp$"),
+    ramanujan=(
+        r"$1729=1^3+12^3=9^3+10^3$",
+        r"$p(n)\sim e^{\pi\sqrt{2n/3}}$",
+        r"$\tau(n)$",
+        r"$-1/12$",
+    ),
+    basquiat=(r"$=$", r"$\neq$", r"$\pi$", r"$\kappa$"),
+    kepler=(
+        r"$T^2\propto a^3$",
+        r"$r=\frac{p}{1+e\cos\theta}$",
+        r"$dA/dt=0$",
+        r"$\frac{3}{2},\;\frac{4}{3},\;\frac{5}{4}$",
+    ),
 )
 
 # --------------------------------------------------------------------------- #
@@ -1462,6 +1978,35 @@ FORMULAS = dict(
 
 #            edge colours, middle colours, ground colours, horizon, radius of the middle
 GROUNDS = {
+    "fountain": (
+        ["#6fb4dc", "#86c4e4", "#5aa2d0"],
+        ["#cfe6ee", "#e2f0ee", "#bcdcec", "#f0f0dc"],
+        ["#e4b83c", "#f0c850", "#d0a02c", "#c8b040"],
+        -0.55,
+        0.95,
+        0.05,
+    ),
+    "hammock": (
+        ["#7ab8d8", "#8ec6e0", "#68a8cc"],
+        ["#f4e4b0", "#cfe4dc", "#f8ecc4", "#b8dce4"],
+        ["#5a9a3a", "#6fb04a", "#4a8630", "#86bc58"],
+        -0.62,
+        0.8,
+    ),
+    "varenyky": (
+        ["#c8543a", "#d8684a", "#b8462e"],
+        ["#f0b860", "#e8a850", "#f4c878", "#e09a48"],
+        ["#8a4a2a", "#a05c34", "#743c22"],
+        -0.55,
+        0.95,
+    ),
+    "laundry": (
+        ["#5aa4dc", "#74b4e4", "#4a92cc"],
+        ["#a8d4f0", "#c0e0f4", "#90c4e8", "#d4eaf6"],
+        ["#6aa63c", "#7eb84c", "#588f30", "#98c860"],
+        -0.7,
+        0.9,
+    ),
     "pantheon": (
         ["#3a4a6a", "#465878", "#2e3c5a"],
         ["#7088a8", "#8098b4", "#607898", "#90a6c0"],
@@ -1820,12 +2365,27 @@ class Stage:
                 p.line(c - r * np.exp(1j * (a + v)), c + r * np.exp(1j * (a + v)), 3.4, WHT, n=3)
 
     def formulas(self, p, t, slots, colours, w=4.2):
+        if self.person is None:
+            return
         for k, (i, x, y, size) in enumerate(slots):
             text = FORMULAS[self.person][i]
             z = W * x + 1j * (W * y + 7 * np.sin(1.6 * t + k))
             formula(p, text, z, size, colours[k % len(colours)], 0.05 * np.sin(1.1 * t + 2 * k), w)
 
     def hero(self, p, c, r, rot, t, look, body=False, speed=4.1):
+        if self.person is None:  # nobody's day: one of the usual mugs takes the place
+            if body:
+                shirt = [
+                    (-0.7, -0.8),
+                    (0.7, -0.8),
+                    (1.25, -1.35),
+                    (1.3, -2.1),
+                    (-1.3, -2.1),
+                    (-1.25, -1.35),
+                ]
+                poly(p, [c + r * (x + 1j * y) for x, y in shirt], 26, TUR, 8)
+            face(p, c, r, rot, 0.2 + 0.12 * np.sin(speed * t), 3, look, t)
+            return
         portrait(p, c, r, rot, 0.13 + 0.10 * np.sin(speed * t), look, t, self.person, body)
         if self.hat:
             top = LOOKS.get(self.person, {}).get("top", 1.42)
@@ -2919,13 +3479,6 @@ def paint_stave(st, p, f, t):
 # --------------------------------------------------------------------------- #
 # Painting: single-day festivals                                              #
 # --------------------------------------------------------------------------- #
-
-
-def _outline(st, L, f, m=5):
-    z = st.Z(st.node[L, f])
-    n = len(z)
-    path = CubicSpline(np.arange(n + 1), np.append(z, z[0]), bc_type="periodic")
-    return path(np.linspace(0, n, m * n + 1))
 
 
 def _body(st, p, L, f, c, w=26, rim=YEL):
@@ -4293,7 +4846,385 @@ def paint_butterfly(st, p, f, t):
     )
 
 
+# --------------------------------------------------------------------------- #
+# Painting: Sundays                                                           #
+# --------------------------------------------------------------------------- #
+
+
+def _sun(p, q, r, t):
+    for k in range(14):
+        a = 2 * np.pi * k / 14 + 0.3 * t
+        p.stroke(
+            [
+                q + 1.08 * r * np.exp(1j * a),
+                q + (1.75 + 0.15 * np.sin(6 * t + k)) * r * np.exp(1j * a),
+            ],
+            0.25 * r,
+            [YEL, ORA][k % 2],
+            dry=0.1,
+            taper=0.8,
+        )
+    face(p, q, r, 0.1 * np.sin(t), 0.2 + 0.1 * np.sin(3 * t), 1, 0.6 * np.exp(0.7j * t), t)
+
+
+def paint_hammock(st, p, f, t):
+    _sun(p, W * 0.5 + 920j, 62, t)
+    top, low = (_net_curve(st, row, f, 60) for row in st.s.net)
+    for j, q in enumerate(st.s.posts):  # trees bend with their ropes
+        z, side = st.Z(st.node[q, f]), 2 * j - 1
+        trunk = curve(
+            [W * (0.5 + 0.45 * side) + 40j, z + 20 * side - 180j, z + 14 * side, z + 260j], 24
+        )
+        p.stroke(trunk, 74, INK, dry=0)
+        p.stroke(trunk, 60, BRN, dry=0.15)
+        for d in (-16, 4, 18):
+            p.stroke(trunk + d, 5, BRN * 0.55, dry=0.4)
+        for k, (dx, dy, r) in enumerate(
+            ((0, 330, 120), (-70, 250, 84), (70, 260, 88), (10, 400, 80))
+        ):
+            p.blob(z + dx + 1j * dy, r, GRN * [0.75, 1.0, 0.6, 1.15][k], w=34)
+        for k in range(26):
+            a, r = p.r.uniform(0, 6.28), 120 * np.sqrt(p.r.uniform())
+            q_ = z + 310j + r * np.exp(1j * a)
+            p.stroke(
+                [q_, q_ + 24 * np.exp(1j * (a + 1))],
+                15,
+                [YEL, GRN * 0.5, GRN * 1.3][k % 3],
+                dry=0.2,
+            )
+    st.springs(p, f, "string", 5, 8, 12, WHT)
+    st.smears(p, f)
+    head_, belly, feet = (st.Z(st.node[q, f]) for q in st.s.sleeper)
+    breath = 1 + 0.10 * np.sin(2.1 * t)
+    m = len(top)
+    for side in (0, 1):  # feet stick out of the blanket
+        q = feet + (0.62 + 0.25 * side) * st.px + (0.55 - 0.1 * side) * 1j * st.px
+        u = np.exp(1j * (0.9 + 0.25 * np.sin(2 * t + side)))
+        p.line(feet, q, 26, FLESH, n=5, dry=0.05)
+        boot(p, q, u, [RED, BLU][side], 0.36 * st.px, -1)
+    back = top[m // 4 : -m // 8]
+    bump = curve(
+        [
+            back[0] + 30j,
+            belly - 60 + 1.05j * breath * st.px,
+            belly + 60 + 0.95j * breath * st.px,
+            feet + 0.6j * st.px,
+            back[-1],
+        ],
+        24,
+    )
+    poly(p, np.concatenate([bump, low[m // 4 : -m // 8][::-1]]), 26, BLU, 8)
+    for u in (0.25, 0.5, 0.75):
+        i, j = int(u * 23), int(u * (len(back) - 1))
+        p.line(bump[i] - 6j, back[j], 17, [YEL, WHT, PNK][int(4 * u) - 1], n=8, dry=0.1)
+    # asleep: the head rocks on a pillow, and the snoring opens the mouth
+    r = 0.85 * st.px
+    c = head_ + 0.55j * st.px
+    poly(
+        p,
+        [
+            c - 1.35 * r - 0.9j * r,
+            c - 1.45 * r + 0.55j * r,
+            c + 0.5 * r + 0.75j * r,
+            c + 0.7 * r - 0.9j * r,
+        ],
+        24,
+        WHT,
+        6,
+    )
+    rot = 0.75 + 0.10 * np.sin(1.05 * t)
+    face(p, c, r, rot, 0.16 + 0.14 * np.sin(2.1 * t), 3, 0j, t)
+    for sx in (-1, 1):  # closed eyelids
+        q = c + r * (sx * 0.36 + 0.29j) * np.exp(1j * rot)
+        p.blob(q, 0.31 * r, FLESH, w=0.18 * r)
+        p.stroke(
+            q + 0.27 * r * np.exp(1j * (rot + np.linspace(np.pi * 1.08, np.pi * 1.92, 9))),
+            6,
+            INK,
+            dry=0,
+        )
+    for k in range(3):  # Zzz
+        v = (0.35 * t + k / 3) % 1
+        formula(
+            p,
+            "Z",
+            c + (40 + 150 * v) + 1j * (100 + 210 * v) + 14 * np.sin(5 * v + k),
+            30 + 42 * v,
+            INK,
+            0.3 * np.sin(4 * v),
+            5,
+        )
+    cloth = np.concatenate([top, low[::-1]])
+    for i in range(12):  # stripes of the hammock, one per mesh
+        a, b = i * (m - 1) // 12, (i + 1) * (m - 1) // 12 + 1
+        poly(p, np.concatenate([top[a:b], low[a:b][::-1]]), 20, [RED, YEL, GRN, WHT][i % 4], 0)
+    p.stroke(np.append(cloth, cloth[0]), 7, INK, dry=0)
+    st.springs(p, f, "loop", 4, 5, 10, WHT)
+    st.springs(p, f, "web", 3.4, 5, 8, WHT)
+    st.things(p, f, 0.42, kit=[mug, cat, donut, duck, varenyk, fish])
+
+
+def paint_varenyky(st, p, f, t):
+    a = np.linspace(0, 2 * np.pi, 40)
+    plate = W / 2 + 175j
+    for r, c in ((1.0, WHT), (0.80, BLU), (0.72, WHT)):  # a painted plate
+        poly(p, plate + r * (450 * np.cos(a) + 130j * np.sin(a)), 26, c, 7 if r == 1 else 3)
+    for k in range(18):
+        q = plate + 0.895 * (450 * np.cos(k * np.pi / 9) + 130j * np.sin(k * np.pi / 9))
+        _flower(p, q, 15, [RED, BLU][k % 2], 0.4 * k)
+    cream = plate + 0.5 * (450 * np.cos(a) + 120j * np.sin(a)) * (1 + 0.07 * np.sin(5 * a))
+    poly(p, cream, 24, col("#fff2c8"), 5)
+    p.stroke(plate + 0.3 * (450 * np.cos(a[:26]) + 110j * np.sin(a[:26])), 12, WHT, dry=0.05)
+    for k in range(5):  # steam
+        y = np.linspace(0, 1, 16)
+        x = W * (0.2 + 0.15 * k)
+        p.stroke(
+            x + 34 * np.sin(5 * y - 2.4 * t + k) + 1j * (W * 0.74 + 210 * y),
+            13,
+            WHT,
+            dry=0.4,
+            a=0.6,
+            taper=0.7,
+        )
+    st.smears(p, f)
+    st.springs(p, f, "string", 4.8, 9, 11, RED)
+    for i in (1, 2, 0):
+        L, q = st.s.skins[i], st.node[st.s.hubs[i], f]
+        dough = col("#f6e7c4")
+        z = _outline(st, L, f)
+        poly(p, z[:-1], [30, 20, 20][i], dough, 0)
+        c, big = st.Z(q), i == 0
+        shade = c + (z - c) * 0.86
+        n = len(z) - 1
+        p.stroke(shade[n // 4 + 2 : 3 * n // 4 - 2], [26, 13, 13][i], dough * 0.82, dry=0.2)
+        p.stroke(z, 12, INK, dry=0)
+        for k in range(-n // 4, n // 4, 3 if big else 4):  # the pinched edge follows the springs
+            w = z[k % n]
+            d = (w - c) / abs(w - c)
+            p.line(
+                w + 13 * d,
+                w - [36, 20, 20][i] * d * np.exp(0.35j),
+                [17, 10, 10][i],
+                dough * 0.9,
+                n=5,
+                dry=0,
+            )
+            p.line(w + 13 * d, w - [36, 20, 20][i] * d * np.exp(0.35j), 4, ORA * 0.6, n=5, dry=0)
+        for k in range(5 if big else 2):  # fried onion
+            o = (
+                c
+                + (-1.6 + 0.8 * k) * (1 if big else 0.6) * st.px
+                - (0.95 if big else 0.4) * 1j * st.px
+            )
+            p.stroke(o + 16 * np.exp(1j * np.linspace(0.3 * k, 4 + 0.3 * k, 9)), 6, ORA, dry=0.05)
+        face(
+            p,
+            c - 0.05j * st.px,
+            [1.12, 0.45, 0.45][i] * st.px,
+            0.12 * np.sin(1.7 * t + i),
+            _loop_gap(st, L, f),
+            [1, 3, 0][i],
+            st.look(q, f),
+            t,
+        )
+    st.springs(p, f, "loop", 3.4, 5, 8, YEL)
+    st.things(p, f, 0.45, kit=[mushroom, varenyk, _flowerlet, pickles, cat])
+
+
+def paint_laundry(st, p, f, t):
+    for k in range(4):  # clouds hurry past
+        x = (330 * k + (40 + 9 * k) * t) % (W + 300) - 150
+        for dx, dy, r in ((-52, 0, 32), (0, 16, 44), (50, 0, 34)):
+            p.blob(x + dx + 1j * (905 + 45 * (k % 2) + dy), r, WHT * 0.97, w=22)
+    for q, side in ((st.s.rope[0], -1), (st.s.rope[-1], 1)):
+        z = st.Z(st.node[q, f])
+        p.line(z.real + 14 * side + 30j, z + 60j, 40, INK, n=9, dry=0)
+        p.line(z.real + 14 * side + 34j, z + 56j, 28, BRN, n=9, dry=0.15)
+    st.smears(p, f)
+    z = _net_curve(st, st.s.rope, f, 100)
+    p.stroke(z, 10, INK, dry=0)
+    p.stroke(z, 5, WHT, dry=0)
+    for j, L in enumerate(st.s.skins):
+        P, q = st.Z(st.node[L, f]), st.node[st.s.hubs[j], f]
+        n = len(P)
+        poly(p, P, 24, [RED, BLU, YEL][j], 9)
+        if j == 0:  # an embroidered shirt front
+            p.stroke(curve([P[0], st.Z(q), P[n // 2]], 14), 34, WHT, dry=0.05)
+            p.stroke(curve([P[0], st.Z(q), P[n // 2]], 14)[::2], 9, INK, dry=0)
+        elif j == 1:  # patches
+            for u, i, c in ((0.55, 3, ORA), (0.45, -3, PNK)):
+                o = st.Z(q) + (P[i] - st.Z(q)) * u
+                poly(p, o + 30 * np.exp(1j * (0.4 + np.pi / 2 * np.arange(4))), 15, c, 4)
+        else:  # dots on the dress
+            for i in range(n):
+                p.blob(
+                    st.Z(q) + (P[i] - st.Z(q)) * (0.55 + 0.2 * (i % 2)), 13, [RED, WHT][i % 2], w=9
+                )
+        gap = _loop_gap(st, L, f)
+        face(
+            p,
+            st.Z(q) + 0.12j * st.px,
+            0.62 * st.px,
+            0.2 * np.sin(2 * t + j),
+            gap,
+            [1, 4, 2][j],
+            st.look(q, f),
+            t,
+        )
+        for i in (1, -1):  # pegs reach for the rope
+            o = z[np.abs(z - P[i]).argmin()]
+            up = (o - P[i]) / (abs(o - P[i]) + 1e-9)
+            p.line(P[i] - 14 * up, o + 15 * up, 19, INK, n=4, dry=0)
+            p.line(P[i] - 11 * up, o + 12 * up, 11, ORA, n=4, dry=0)
+    st.springs(p, f, "loop", 3.6, 5, 9, WHT)
+    for k in (4, 8, 12):  # sparrows on the rope
+        o = st.Z(st.node[st.s.rope[k], f])
+        duck(p, o + 26j, np.exp(-0.5j * np.pi + 0.15j * np.sin(3 * t + k)), RED, 24)
+    st.things(p, f, 0.42, kit=[boot, fish, boot, cat, mug, duck])
+
+
+# Sundays in the manner of a painter: their palette and habits, no particular picture.
+
+
+def _bone(p, q, u, c, r):
+    p.line(q - r * u, q + r * u, r * 0.5, INK, n=5, dry=0)
+    p.line(q - r * u, q + r * u, r * 0.3, WHT, n=5, dry=0)
+    for e in (-1, 1):
+        for m in (-1, 1):
+            z = q + e * r * u + m * 0.25j * r * u
+            p.blob(z, r * 0.26, WHT, w=r * 0.2)
+            p.ring(z, r * 0.26, 3.5, INK)
+
+
+def _walkfish(p, q, u, c, r):
+    X = upright(q, u, r)
+    for x in (-0.35, 0.3):  # a fish that has grown legs
+        p.stroke(
+            [X(x, -0.3), X(x + 0.15, -0.8), X(x, -1.2), X(x - 0.35, -1.2)],
+            r * 0.17,
+            FLESH * 0.8,
+            dry=0,
+        )
+    fish(p, q, np.exp(1j * np.angle(X(1, 0) - q)), c * 0.6 + LIL * 0.3, r)
+
+
+def _ear(p, q, u, c, r):
+    X = upright(q, u, r)  # an ear armed with a knife
+    poly(p, [X(0.2, 0.25), X(1.9, 0.75), X(2.0, 0.45), X(0.3, -0.15)], r * 0.2, WHT * 0.85, 4)
+    a = np.linspace(-0.6, 4.4, 16)
+    poly(p, X(0.72 * np.cos(a), np.sin(a)), r * 0.28, FLESH, 4.5)
+    p.stroke(X(0.42 * np.cos(a), 0.12 + 0.62 * np.sin(a)), r * 0.14, FLESH * 0.6, dry=0)
+
+
+def _owl(p, q, u, c, r):
+    X = upright(q, u, r)
+    a = np.linspace(0, 6.1, 14)
+    poly(p, X(0.75 * np.cos(a), 1.05 * np.sin(a)), r * 0.28, BRN, 4.5)
+    for m in (-1, 1):
+        p.blob(X(0.33 * m, 0.42), r * 0.3, YEL, w=r * 0.2)
+        p.ring(X(0.33 * m, 0.42), r * 0.3, 3.5, INK)
+        p.blob(X(0.33 * m, 0.42), r * 0.12, INK, w=5)
+        p.line(X(0.3 * m, 0.85), X(0.62 * m, 1.35), r * 0.2, BRN * 0.7, n=4)
+    poly(p, [X(-0.12, 0.25), X(0.12, 0.25), X(0, -0.05)], 6, ORA, 3)
+
+
+def _shape(p, q, u, c, r, k):
+    """A disc, a triangle or a checkerboard."""
+    X = upright(q, u, r)
+    if k == 0:
+        for v, h in ((1, INK), (0.8, c), (0.4, YEL)):
+            p.blob(q, v * r, h, w=r * 0.4)
+    elif k == 1:
+        poly(p, [X(0, 1.1), X(1, -0.8), X(-1, -0.8)], r * 0.3, c, 4)
+    else:
+        for i in range(3):
+            for j in range(3):
+                x, y = 0.66 * i - 1, 0.66 * j - 1
+                square = [X(x, y), X(x + 0.62, y), X(x + 0.62, y + 0.62), X(x, y + 0.62)]
+                poly(p, square, r * 0.22, INK if (i + j) % 2 else c, 2)
+
+
+def paint_fountain(st, p, f, t):
+    source = W * (0.5 + 0.93j)
+    st.springs(p, f, "coil", 5, 14, 13, YEL)
+    st.springs(p, f, "web", 3.4, 9, 9, ORA)
+    st.springs(p, f, "string", 4.4, 9, 11, WHT)
+    st.smears(p, f, 8)
+    u = np.linspace(0, 1, 26)
+    for j, n in enumerate(st.s.vessels):  # a jet for each vessel, and none goes empty
+        w = st.s.widths[j] * st.px * 0.72
+        q = st.Z(st.node[n, f])
+        rim = q + 1.0j * w
+        z = source + (rim - source).real * u + 1j * ((rim - source).imag * u**2 + 130 * u * (1 - u))
+        for width, c in ((13, BLU), (7, col("#9fd0ee"))):
+            p.stroke(z, width, c, dry=0.02)
+        for k in range(4):
+            i = int(((1.1 * t + k / 4 + 0.1 * j) % 1) * 24)
+            p.blob(z[i], 8, WHT, w=6)
+    p.blob(source, 52, BLU, w=20)
+    p.ring(source, 52, 7, INK)
+    face(p, source, 38, 0.1 * np.sin(2 * t), 0.4, 2, -1j, t)
+    q = st.node[0, f]
+    st.hero(p, st.Z(q), 1.3 * st.px, 0.08 * np.sin(1.6 * t), t, st.look(q, f), body=True)
+    if st.person:  # a flute for the wanderer
+        c, r = st.Z(q), 1.3 * st.px
+        a, b = c + r * (-1.0 - 1.75j), c + r * (1.0 - 1.35j + 0.05j * np.sin(3 * t))
+        p.line(a, b, 25, INK, n=6, dry=0)
+        p.line(a, b, 16, col("#d8a860"), n=6, dry=0)
+        for v in (0.35, 0.45, 0.55, 0.65, 0.75):
+            p.blob(a + (b - a) * v, 5, INK, w=5)
+        for v in (0.4, 0.7):
+            p.blob(a + (b - a) * v - 7j, 17, FLESH, w=12)
+            p.ring(a + (b - a) * v - 7j, 17, 4, INK)
+    st.things(p, f, 0.40, kit=[_flowerlet, duck, _apple_bob, varenyk, cat, mushroom])
+    for j, n in enumerate(st.s.vessels):
+        w, z = st.s.widths[j] * st.px * 0.72, st.Z(st.node[n, f])
+        e = np.exp(0.08j * np.sin(1.9 * t + j))
+        X = lambda x, y: z + w * (x + 1j * y) * e
+        jug = [
+            (-0.7, 1.0),
+            (0.7, 1.0),
+            (0.55, 0.65),
+            (1.0, 0.0),
+            (0.75, -0.8),
+            (-0.75, -0.8),
+            (-1.0, 0.0),
+            (-0.55, 0.65),
+        ]
+        poly(p, [X(x, y) for x, y in jug], max(12, 0.35 * w), [RED, ORA, GRN, HOT, LIL, TUR][j], 6)
+        p.line(X(-0.66, 1.02), X(0.66, 1.02), max(9, 0.17 * w), col("#9fd0ee"), n=6, dry=0)
+        x = np.linspace(-0.85, 0.85, 13)
+        p.stroke(X(x, -0.55 + 0.1 * (-1) ** np.arange(13)), 5, WHT, dry=0)
+        face(
+            p,
+            X(0, 0.02),
+            0.45 * w,
+            0.1 * np.sin(2 * t + j),
+            0.2 + 0.1 * np.sin(4 * t + j),
+            j,
+            st.look(st.node[n, f], f),
+            t,
+        )
+    if st.person:
+        for k, (i, x, y, size) in enumerate(
+            ((0, 0.5, 0.05, 40), (2, 0.09, 0.06, 60), (3, 0.91, 0.06, 60))
+        ):
+            formula(
+                p,
+                FORMULAS[st.person][i],
+                W * x + 1j * (W * y + 7 * np.sin(1.6 * t + k)),
+                size,
+                INK,
+                0,
+                5,
+            )
+
+
 PAINTERS = {
+    "fountain": paint_fountain,
+    "hammock": paint_hammock,
+    "varenyky": paint_varenyky,
+    "laundry": paint_laundry,
     "pantheon": paint_pantheon,
     "butterfly": paint_butterfly,
     "television": paint_television,
@@ -4340,10 +5271,20 @@ class Renderer:
     def __init__(self, name, scene, result, person=None, hat=False, fps=24):
         self.name, self.fps = name, fps
         self.stage = Stage(scene, result, person, hat)
+        self.artist = ARTISTS.get(name)
+        if self.artist:  # painted in the artist's own technique
+            ground_of, _, finish = self.artist
+            self.back = ground_of(self.stage)
+            self.finish = finish() if finish else None
+            return
         self.canvas = Canvas()
         self.grounds = [self.canvas.show(ground(k, *GROUNDS[name])) for k in range(3)]
 
     def frame(self, f):
+        if self.artist:
+            sheet = Sheet(self.back)
+            self.artist[1](sheet, self.stage, f, f / self.fps)
+            return self.finish(sheet.image) if self.finish else sheet.image
         b = f // BOIL
         p = Paint(1000 + b % 7)
         PAINTERS[self.name](self.stage, p, f, f / self.fps)

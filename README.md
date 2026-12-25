@@ -9,7 +9,8 @@ Each post randomly selects one scene family:
 - 15% classic chain pendulums, including hubs, bridges and moving pivots.
 - 15% random elastic nets: scattered masses, half of the time around a hole, on
   two moving supports and a fixed one, in a horizontal plane.
-- 23.3% elastic rings moving in a horizontal plane.
+- 23.3% elastic rings moving in a horizontal plane, in one of six shapes: circle, star,
+  wheel, double ring, figure eight, three linked rings.
 - 23.3% suspended spring meshes: ~100 random nodes with a regular grid inside
   (drawn in its own colour), hung from 4 supports on top, some of them moving.
 - 23.3% trampolines on pendulums: 10–14 chains around a circle hold a
@@ -26,36 +27,58 @@ not a fixed weekly schedule.
 
 On some days a hand-painted scene replaces the random one (`occasions.py`):
 
-- Birthdays of 32 physicists and mathematicians and 11 philosophers: a painted portrait inside one of 13
-  elastic scenes: `strings`, `knot`, `stars`, `ufo`, `octopus`, `wormhole`, `branes`,
-  `rose`, `balloon`, `stave`, `clocks`, `coils`, `apples`.
+- Birthdays of 79 people: scientists and mathematicians, philosophers and artists. A
+  painted portrait inside one of 13 elastic scenes (`strings`, `knot`, `stars`, `ufo`,
+  `octopus`, `wormhole`, `branes`, `rose`, `balloon`, `stave`, `clocks`, `coils`,
+  `apples`), or in a scene made for that person alone.
 - Twelve festivals, each with a scene of its own (second table).
+- Twelve themed days that borrow a scene (third table).
+- Every Sunday with nothing else on it, without a portrait. 21 scenes take turns; five
+  exist only for Sundays: `hammock`, `varenyky`, `laundry`, `bosch` and `horndeski`.
 - 24 December to 7 January: one of `tree`, `garland`, `sleigh`, `dance`, `puppet`.
 
 | Date | Person | Date | Person |
 | --- | --- | --- | --- |
-| 13 Jan | Paul Feyerabend | 18 Jul | Thomas Kuhn |
-| 18 Jan | Yoichiro Nambu | 27 Jul | Jean Baudrillard |
-| 18 Jan | Gilles Deleuze | 28 Jul | Karl Popper |
-| 25 Jan | Joseph-Louis Lagrange | 30 Jul | Andrew Strominger |
-| 9 Feb | Brian Greene | 1 Aug | Cumrun Vafa |
-| 15 Feb | Galileo Galilei | 4 Aug | William Rowan Hamilton |
-| 19 Feb | David Gross | 8 Aug | Paul Dirac |
-| 4 Mar | George Gamow | 21 Aug | Mykola Bogolyubov |
-| 14 Mar | Albert Einstein, in the Pi Day scene | 26 Aug | Edward Witten |
-| 23 Mar | Emmy Noether | 7 Sep | Gabriele Veneziano |
-| 14 Apr | Christiaan Huygens | 10 Sep | Juan Maldacena |
-| 15 Apr | Leonhard Euler | 18 Sep | Léon Foucault |
-| 26 Apr | Ludwig Wittgenstein | 22 Sep | Nathan Seiberg |
-| 29 Apr | Henri Poincaré | 24 Sep | Mykhailo Ostrohradsky |
-| 11 May | Richard Feynman | 27 Sep | Alexander Polyakov |
-| 16 May | Joseph Polchinski | 4 Oct | Richard Rorty |
-| 22 May | Michael Green | 15 Oct | Michel Foucault |
-| 23 May | Edward Lorenz | 15 Oct | Friedrich Nietzsche |
-| 6 Jun | Aleksandr Lyapunov | 9 Nov | Imre Lakatos |
-| 16 Jun | Leonard Susskind | 22 Nov | John Schwarz |
-| 15 Jul | Jacques Derrida | 25 Dec | Isaac Newton |
-| 18 Jul | Robert Hooke | | |
+| 8 Jan | Stephen Hawking | 15 Jul | Jacques Derrida |
+| 9 Jan | Simone de Beauvoir | 18 Jul | Robert Hooke |
+| 12 Jan | Maria Prymachenko | 18 Jul | Thomas Kuhn |
+| 13 Jan | Paul Feyerabend | 27 Jul | Jean Baudrillard |
+| 18 Jan | Yoichiro Nambu | 28 Jul | Karl Popper |
+| 18 Jan | Gilles Deleuze | 30 Jul | Andrew Strominger |
+| 25 Jan | Joseph-Louis Lagrange | 1 Aug | Cumrun Vafa |
+| 9 Feb | Brian Greene | 4 Aug | William Rowan Hamilton |
+| 15 Feb | Galileo Galilei | 8 Aug | Paul Dirac |
+| 19 Feb | David Gross | 8 Aug | Roger Penrose |
+| 20 Feb | Ludwig Boltzmann | 12 Aug | Erwin Schrödinger |
+| 22 Feb | Arthur Schopenhauer | 21 Aug | Mykola Bogolyubov |
+| 23 Feb | Kazymyr Malevych | 26 Aug | Edward Witten |
+| 4 Mar | George Gamow | 7 Sep | Gabriele Veneziano |
+| 7 Mar | Piet Mondrian | 10 Sep | Juan Maldacena |
+| 14 Mar | Albert Einstein | 18 Sep | Léon Foucault |
+| 23 Mar | Emmy Noether | 22 Sep | Nathan Seiberg |
+| 30 Mar | Stefan Banach | 24 Sep | Mykhailo Ostrohradsky |
+| 30 Mar | Vincent van Gogh | 27 Sep | Alexander Polyakov |
+| 14 Apr | Christiaan Huygens | 4 Oct | Richard Rorty |
+| 15 Apr | Leonhard Euler | 7 Oct | Niels Bohr |
+| 22 Apr | Immanuel Kant | 14 Oct | Hannah Arendt |
+| 23 Apr | Max Planck | 15 Oct | Michel Foucault |
+| 26 Apr | Ludwig Wittgenstein | 15 Oct | Friedrich Nietzsche |
+| 29 Apr | Henri Poincaré | 19 Oct | Subrahmanyan Chandrasekhar |
+| 30 Apr | Carl Friedrich Gauss | 31 Oct | Katsushika Hokusai |
+| 5 May | Søren Kierkegaard | 7 Nov | Marie Skłodowska-Curie |
+| 7 May | David Hume | 7 Nov | Albert Camus |
+| 11 May | Richard Feynman | 9 Nov | Imre Lakatos |
+| 11 May | Salvador Dalí | 22 Nov | John Schwarz |
+| 16 May | Joseph Polchinski | 24 Nov | Baruch Spinoza |
+| 22 May | Michael Green | 3 Dec | Hryhorii Skovoroda |
+| 23 May | Edward Lorenz | 5 Dec | Werner Heisenberg |
+| 6 Jun | Aleksandr Lyapunov | 10 Dec | Ada Lovelace |
+| 13 Jun | James Clerk Maxwell | 16 Dec | Wassily Kandinsky |
+| 16 Jun | Leonard Susskind | 22 Dec | Srinivasa Ramanujan |
+| 22 Jun | Bruno Latour | 22 Dec | Jean-Michel Basquiat |
+| 23 Jun | Alan Turing | 25 Dec | Isaac Newton |
+| 6 Jul | Frida Kahlo | 27 Dec | Johannes Kepler |
+| 14 Jul | Gustav Klimt | | |
 
 People born on the same day get a post each, and so does a festival that falls on a
 birthday. Newton and Hooke are listed by the calendar then used in England. No
@@ -78,16 +101,55 @@ portrait of Hooke survives, so his follows written descriptions.
 
 When Easter meets another festival, Easter wins.
 
+| Date | Themed day | Scene |
+| --- | --- | --- |
+| 21 Mar | World Puppetry Day | `puppet` |
+| Last Sundays of March and October | The clocks change | `clocks` |
+| 29 Apr | International Dance Day | `dance` |
+| 21 Jun | Fête de la Musique | `stave` |
+| 2 Jul | World UFO Day | `ufo` |
+| 5 Jul | Newton's Principia, 1687 | `apples` with Newton |
+| 8 Oct | World Octopus Day | `octopus` |
+| 21 Nov | First free balloon flight with people, 1783 | `balloon` |
+| 25 Nov | Einstein's field equations, 1915 | `wormhole` with Einstein |
+| 14 Dec | Planck's quantum, 1900 | `strings` |
+| Any Friday the 13th | | `stars` |
+
+A festival takes the place of a themed day; a birthday on one gets a post of its own.
+
 Birthday and winter scenes are drawn at random from the day's family. Half of the
 time a birthday scene is taken from the person's own subject instead (`THEMES` in
 `occasions.py`): a wormhole for Susskind, D-branes for Polchinski, a knot for
-Witten. Ten people always get the scene made for them (`SIGNATURE`): Newton
+Witten. Some people always get the scene made for them (`SIGNATURE`): Newton
 `apples`, Huygens `clocks`, Hooke `coils`, Léon Foucault `pantheon` with his
 pendulum, Lorenz `butterfly` with two tracks on his attractor that start 0.001
 apart, and five philosophers in a style of their own (`styles.py`): Foucault
 `panopticon` under a searchlight, Baudrillard `television`, Feyerabend `collage`,
 Kuhn `duckrabbit` with a change of paradigm halfway, Wittgenstein `ladder` as a
-blueprint. The day is taken in UTC. Preview any day, or any portrait, without
+blueprint. Skovoroda has a `fountain` that fills vessels of every size.
+
+Artists are not painted with the common brush. `artists.py` gives each a technique,
+springs, pendulums and faces of their own:
+
+| Scene | Manner |
+| --- | --- |
+| `bosch` | Dark glazes, cracked varnish, a tree-man and creatures made of the wrong parts |
+| `hokusai` | Woodblock print: flat Prussian blue, keylines, claws of foam |
+| `starry` | Van Gogh: short thick strokes that follow the vortices |
+| `klimt` | Gold leaf, mosaics and one softly modelled face |
+| `kandinsky` | Ruled lines, exact circles with haloes, transparent planes |
+| `mondrian` | Black bars that act as springs, three colours, a rectangular portrait |
+| `malevich` | Matte planes adrift in white, a faceless peasant |
+| `dali` | Smooth oil, a long horizon, soft clocks |
+| `kahlo` | A wall of leaves and a heart on arteries |
+| `prymachenko` | Gouache beasts covered with ornament |
+| `basquiat` | Oil stick over torn blocks of acrylic, crossed-out formulas |
+| `horndeski` | Swirling landscape, poured enamel, a frame with a score and a Lagrangian |
+
+Bosch's birthday is unknown, and Horndeski's is not confirmed well enough, so these
+two only appear on Sundays.
+
+The day is taken in UTC. Preview any day, or any portrait, without
 posting:
 
 ```bash
@@ -182,6 +244,7 @@ MPLBACKEND=Agg python -m unittest discover -s tests -v
 - `occasions.py` — the calendar of birthdays and holidays
 - `painted_scenes.py` — motion and drawing of the painted scenes
 - `styles.py` — television, blueprint, collage and other whole-picture styles
+- `artists.py` — scenes in the techniques of particular artists
 - `portraits.py` — painted portraits, `painting.py` — brush strokes and small objects
 - `elastic_previews.py` — local previews of the original three elastic examples
 - `pendulum_mesh_previews.py` — local previews of a mesh hung from two pendulums
