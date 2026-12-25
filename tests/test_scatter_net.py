@@ -91,7 +91,8 @@ class ScatterNetTests(unittest.TestCase):
              patch.object(gen, "animate_network", return_value=(None, None, "t.mp4")) as render, \
              patch.object(gen, "post_to_telegram") as post, \
              patch.dict("os.environ", {"TG_TOKEN": "x", "TG_CHANNEL": "@y"}):
-            self.assertEqual(gen.main(["--scene", "net", "--seed", "4", "-o", "t.mp4"]), 0)
+            self.assertEqual(gen.main(["--scene", "net", "--seed", "4",
+                                       "--look", "classic", "-o", "t.mp4"]), 0)
         self.assertFalse(render.call_args.kwargs["trails"])
         self.assertIn("2 moving supports, 1 fixed", render.call_args.kwargs["title"])
         caption = post.call_args.args[3]

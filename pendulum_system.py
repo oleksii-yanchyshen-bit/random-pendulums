@@ -782,6 +782,17 @@ def simulate_network(
 # Animation                                                                   #
 # --------------------------------------------------------------------------- #
 
+def default_title(result) -> str:
+    """Name a network by its size, for scenes without a title of their own."""
+    chains, connections = result["chains"], result["connections"]
+    has_links = any(cd["N"] > 0 for cd in chains)
+    n_springs = sum(sum(c["spring"] == s for c in connections) >= 2
+                    for s in range(len(result["springs"])))
+    return (f"{'Chain pendulum' if has_links else 'Elastic spring'} network\n"
+            f"{len(chains)} {'chains' if has_links else 'nodes'}, {n_springs} "
+            f"spring{'s' if n_springs != 1 else ''}")
+
+
 def animate_network(result, save_path: str | None = None,
                     fps: int = 24, margin: float = 0.05,
                     dpi: int = 200, figsize: float = 10.0,
@@ -872,11 +883,8 @@ def animate_network(result, save_path: str | None = None,
 
     spring_chain = [[c for c in connections if c["spring"] == s]
                     for s in range(len(springs))]
-    n_active_springs = sum(1 for sc in spring_chain if len(sc) >= 2)
 
-    title = title or (f"{'Chain pendulum' if has_links else 'Elastic spring'} network\n"
-                      f"{K} {'chains' if has_links else 'nodes'}, {n_active_springs} "
-                      f"spring{'s' if n_active_springs != 1 else ''}")
+    title = title or default_title(result)
     ax.set_title(title, fontsize=22)
 
     # Static markers: only truly-fixed pivots (free and driven pivots move).

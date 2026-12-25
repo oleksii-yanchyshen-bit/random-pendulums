@@ -31,7 +31,8 @@ class GenerationTests(unittest.TestCase):
         with patch.object(gen, "sample_parameters", side_effect=samples) as sample, \
              patch.object(gen, "simulate_network", side_effect=outcomes) as simulate, \
              patch.object(gen, "animate_network", return_value=(None, None, "test.mp4")) as render:
-            code = gen.main(["--seed", "0", "--scene", "pendulum", "-o", "test.mp4", *args])
+            code = gen.main(["--seed", "0", "--scene", "pendulum", "--look", "classic",
+                             "-o", "test.mp4", *args])
         return code, sample, simulate, render
 
     def test_size_rejections_do_not_spend_simulation_attempts(self):
@@ -105,7 +106,7 @@ class GenerationTests(unittest.TestCase):
              patch.object(gen, "sample_scene", return_value=params) as sample, \
              patch.object(gen, "simulate_network", side_effect=[gen._SimTimeout(), {}]), \
              patch.object(gen, "animate_network", return_value=(None, None, "test.mp4")):
-            self.assertEqual(gen.main(["--seed", "4", "-o", "test.mp4"]), 0)
+            self.assertEqual(gen.main(["--seed", "4", "--look", "classic", "-o", "test.mp4"]), 0)
         select.assert_called_once()
         self.assertEqual(sample.call_count, 2)
         self.assertTrue(all(call.args[1] == "ring" for call in sample.call_args_list))
@@ -117,7 +118,8 @@ class GenerationTests(unittest.TestCase):
                      patch.object(gen, "simulate_network", return_value={}) as simulate, \
                      patch.object(gen, "animate_network", return_value=(None, None, "test.mp4")) as render, \
                      patch.object(gen, "post_to_telegram") as post:
-                    code = gen.main(["--scene", scene, "--seed", "5", "--no-post", "-o", "test.mp4"])
+                    code = gen.main(["--scene", scene, "--seed", "5", "--no-post",
+                                     "--look", "classic", "-o", "test.mp4"])
                     self.assertEqual(code, 0)
                     post.assert_not_called()
                     self.assertEqual(simulate.call_args.kwargs["g"],
@@ -134,7 +136,8 @@ class GenerationTests(unittest.TestCase):
              patch.object(gen, "simulate_network", return_value={}), \
              patch.object(gen, "animate_network", return_value=(None, None, "test.mp4")), \
              patch.object(gen, "post_to_telegram") as post:
-            self.assertEqual(gen.main(["--scene", "mesh", "--seed", "5", "-o", "test.mp4"]), 0)
+            self.assertEqual(gen.main(["--scene", "mesh", "--seed", "5",
+                                       "--look", "classic", "-o", "test.mp4"]), 0)
         post.assert_called_once()
         caption = post.call_args.args[3]
         self.assertIn("Suspended elastic mesh", caption)
@@ -159,7 +162,7 @@ class GenerationTests(unittest.TestCase):
                  patch.object(gen, "animate_network",
                               return_value=(None, None, "test.mp4")) as render:
                 self.assertEqual(gen.main(["--scene", "pendulum", "--seed", "0",
-                                           "-o", "test.mp4", flag]), 0)
+                                           "--look", "classic", "-o", "test.mp4", flag]), 0)
                 self.assertIs(render.call_args.kwargs["energy_color"], expected)
 
     def test_help_describes_the_generator(self):
@@ -180,7 +183,8 @@ class GenerationTests(unittest.TestCase):
                  patch.object(gen, "simulate_network", side_effect=lambda **kw: params.append(kw) or {}), \
                  patch.object(gen, "animate_network", return_value=(None, None, "test.mp4")):
                 for requested in ("random", scene):
-                    self.assertEqual(gen.main(["--scene", requested, "--seed", "8", "-o", "test.mp4"]), 0)
+                    self.assertEqual(gen.main(["--scene", requested, "--seed", "8",
+                                               "--look", "classic", "-o", "test.mp4"]), 0)
                 self.assertEqual(signature(params[0]), signature(params[1]))
 
 

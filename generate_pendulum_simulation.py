@@ -51,6 +51,7 @@ from elastic_scenes import ELASTIC_SCENES
 from occasions import PEOPLE, SIGNATURE, THEMES, Occasion, greeting, occasions_for
 from painted_scenes import BIRTHDAY_SCENES, HOLIDAY_SCENES, PAINTED_SCENES, SIGNATURE_SCENES
 from painted_scenes import render as render_painted
+from paper_look import render_paper
 from pendulum_system import (
     simulate_network,
     animate_network,
@@ -624,10 +625,13 @@ def parse_args(argv=None) -> argparse.Namespace:
     p.add_argument("--n-frames", type=int, default=360,
                    help="Number of animation frames (at 24 fps, 360 frames = 15 s)")
     p.add_argument("--fps", type=int, default=24, help="Animation FPS")
+    p.add_argument("--look", choices=("paper", "classic"), default="paper",
+                   help="Ordinary scenes as a drawing on white paper or as the classic "
+                        "plot with axes and legend (default: %(default)s)")
     p.add_argument("--dpi", type=int, default=200,
-                   help="Output image DPI (figsize × dpi → pixels per side)")
+                   help="Classic look: output DPI (figsize × dpi → pixels per side)")
     p.add_argument("--figsize", type=float, default=10.0,
-                   help="Output figure size in inches (square)")
+                   help="Classic look: figure size in inches (square)")
 
     p.add_argument("--rtol", type=float, default=1.0e-7)
     p.add_argument("--atol", type=float, default=1.0e-9)
@@ -650,12 +654,12 @@ def parse_args(argv=None) -> argparse.Namespace:
     p.add_argument("--no-multibob", action="store_true",
                    help="Disable multi-bob (double/triple/…) heavy-mass chains")
     p.add_argument("--no-trails", action="store_true",
-                   help="Disable phosphor motion trails on chain tips")
+                   help="Disable the trails left by moving masses")
     p.add_argument("--energy-color", action=argparse.BooleanOptionalAction,
                    default=ENABLE_ENERGY_COLOR,
-                   help="Colour links by kinetic energy (default: %(default)s)")
+                   help="Classic look: colour links by kinetic energy (default: %(default)s)")
     p.add_argument("--no-legend", action="store_true",
-                   help="Disable the element legend on the animation")
+                   help="Classic look: disable the element legend")
     p.add_argument("--no-date", action="store_true",
                    help="Disable the creation-date stamp on the animation")
     args = p.parse_args(argv)
@@ -698,6 +702,32 @@ def main(argv=None) -> int:
         # A failed post must not take the day's other one with it.
         code = max(code, make_post(args, occasion, f"{base}.{i + 1}{ext}" if i else base + ext, used))
     return code
+
+
+def render_ordinary(args, scene: str, params: dict, result: dict, out_path: str):
+    """Draw an ordinary day on paper, or as a plot if asked to or if paper fails."""
+    title = scene_title(scene, params)
+    trails = ENABLE_TRAILS and not args.no_trails
+    show_date = ENABLE_CREATION_DATE and not args.no_date
+    if args.look == "paper" and out_path.lower().endswith(".mp4"):
+        grid = [i for i, c in enumerate(params["chains"]) if c.get("grid")]
+        try:
+            return None, render_paper(result, out_path, fps=args.fps, title=title,
+                                      show_date=show_date, grid=grid, trails=trails)
+        except Exception:
+            logging.getLogger("pendulum-bot").exception(
+                "Paper look failed, falling back to the classic plot")
+    fig, _anim, actual_path = animate_network(
+        result, save_path=out_path,
+        fps=args.fps, dpi=args.dpi, figsize=args.figsize,
+        trails=trails and scene not in ("ring", "mesh", "net", "trampoline"),
+        energy_color=args.energy_color,
+        legend=ENABLE_LEGEND and not args.no_legend,
+        show_date=show_date,
+        title=title,
+        **_node_style(params),
+    )
+    return fig, actual_path
 
 
 def make_post(args, occasion: Optional[Occasion], out_path: str, used: set) -> int:
@@ -825,16 +855,7 @@ def make_post(args, occasion: Optional[Occasion], out_path: str, used: set) -> i
             scene, chosen_params["painted"], chosen, out_path, person=person,
             hat=birthday and PEOPLE[person].died is None, fps=args.fps)
     else:
-        fig, _anim, actual_path = animate_network(
-            chosen, save_path=out_path,
-            fps=args.fps, dpi=args.dpi, figsize=args.figsize,
-            trails=ENABLE_TRAILS and not args.no_trails and scene not in ("ring", "mesh", "net", "trampoline"),
-            energy_color=args.energy_color,
-            legend=ENABLE_LEGEND and not args.no_legend,
-            show_date=ENABLE_CREATION_DATE and not args.no_date,
-            title=scene_title(scene, chosen_params),
-            **_node_style(chosen_params),
-        )
+        fig, actual_path = render_ordinary(args, scene, chosen_params, chosen, out_path)
     if actual_path != out_path:
         log.warning("Wrote %s instead of %s (ffmpeg unavailable?)",
                     actual_path, out_path)

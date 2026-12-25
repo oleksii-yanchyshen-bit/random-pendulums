@@ -219,7 +219,7 @@ class DailyChoiceTests(unittest.TestCase):
              patch.object(gen, "animate_network", side_effect=network), \
              patch.object(gen, "greeting", wraps=greeting) as greet, \
              self.assertLogs("pendulum-bot", "INFO") as logs:
-            self.assertEqual(gen.main(["--seed", "3", "-o", "test.mp4", *args]), 0)
+            self.assertEqual(gen.main(["--seed", "3", "--look", "classic", "-o", "test.mp4", *args]), 0)
         calls["greeted"] = greet.called
         return calls, "\n".join(logs.output)
 
@@ -317,7 +317,7 @@ class DailyChoiceTests(unittest.TestCase):
              patch.object(gen, "render_painted", side_effect=lambda *a, **k: a[3]), \
              patch.object(gen, "post_to_telegram", side_effect=[RuntimeError("down"), None]) as post, \
              self.assertLogs("pendulum-bot", "INFO"):
-            self.assertEqual(gen.main(["--seed", "3", "-o", "test.mp4", "--date", "2027-10-15"]), 2)
+            self.assertEqual(gen.main(["--seed", "3", "--look", "classic", "-o", "test.mp4", "--date", "2027-10-15"]), 2)
         self.assertEqual([c.args[2] for c in post.call_args_list], ["test.mp4", "test.2.mp4"])
         self.assertIn("Foucault", post.call_args_list[0].args[3])
         self.assertIn("Nietzsche", post.call_args_list[1].args[3])

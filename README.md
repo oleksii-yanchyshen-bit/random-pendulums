@@ -23,6 +23,12 @@ The family is chosen once per run, including retries. Draws are independent,
 so consecutive posts can use the same family; these are long-run weights,
 not a fixed weekly schedule.
 
+They are drawn in ink on white paper (`paper_look.py`): springs are zigzags, red when
+stretched and blue when compressed, and every mass leaves a pencil line that never
+fades. Fixed supports are hatched, moving ones are crossed circles. The title with the
+sampled sizes stands above the drawing. `--look classic` brings back the plot with axes
+and a legend; it also takes over by itself if the paper drawing fails.
+
 ## Birthdays and holidays
 
 On some days a hand-painted scene replaces the random one (`occasions.py`):
@@ -187,10 +193,9 @@ python generate_pendulum_simulation.py --scene mesh --seed 42 --no-post -o mesh.
 
 The same scene and seed reproduce the same configuration, whether the
 family was selected randomly or explicitly. Historical classic seeds
-remain reproducible with `--scene pendulum`. Elastic springs appear blue
-when compressed and orange when stretched. Mass-only scenes omit trails
-to keep the spring geometry legible. `--energy-color` shades chain links
-by kinetic energy (off by default).
+remain reproducible with `--scene pendulum`. `--no-trails` leaves the pencil
+lines out. `--dpi`, `--figsize`, `--no-legend` and `--energy-color` (chain links
+shaded by kinetic energy) apply to `--look classic` only.
 
 ## Deploy
 
@@ -211,7 +216,7 @@ That's it. Posts arrive once a day.
 ## Reliability and quality
 
 The default solver is DOP853 with adaptive error control. The video still
-uses 360 frames at 24 FPS and 2000 x 2000 pixels. Classic scenes retain
+uses 360 frames at 24 FPS, at 1080 x 1080 pixels (2000 x 2000 in the classic look). Classic scenes retain
 their sampler, trails, colours and masses. Numerical tolerances remain `rtol=1e-7`,
 `atol=1e-9` in the CLI. The daily job simulates 16 seconds of physical time
 and plays them in a 15-second video. `--method LSODA` (or `Radau`/`BDF`)
@@ -244,6 +249,7 @@ MPLBACKEND=Agg python -m unittest discover -s tests -v
 - `occasions.py` — the calendar of birthdays and holidays
 - `painted_scenes.py` — motion and drawing of the painted scenes
 - `styles.py` — television, blueprint, collage and other whole-picture styles
+- `paper_look.py` — the ordinary scenes drawn on white paper
 - `artists.py` — scenes in the techniques of particular artists
 - `portraits.py` — painted portraits, `painting.py` — brush strokes and small objects
 - `elastic_previews.py` — local previews of the original three elastic examples

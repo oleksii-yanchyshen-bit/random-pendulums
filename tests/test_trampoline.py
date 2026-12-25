@@ -81,7 +81,7 @@ class TrampolineTests(unittest.TestCase):
         with patch.object(gen, "simulate_network", return_value={}) as simulate, \
              patch.object(gen, "animate_network", return_value=(None, None, "t.mp4")) as render:
             self.assertEqual(gen.main(["--scene", "trampoline", "--seed", "3",
-                                       "--no-post", "-o", "t.mp4"]), 0)
+                                       "--no-post", "--look", "classic", "-o", "t.mp4"]), 0)
         self.assertEqual(simulate.call_args.kwargs["g"], 0.0)
         self.assertIsNotNone(simulate.call_args.kwargs["repulsion"])
         self.assertFalse(render.call_args.kwargs["trails"])

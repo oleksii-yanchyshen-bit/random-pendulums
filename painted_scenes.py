@@ -5295,10 +5295,15 @@ class Renderer:
 
 def render(name, scene, result, path, person=None, hat=False, fps=24, frames=None):
     """Paint every frame and encode an H.264 video at ``path``."""
+    r = Renderer(name, scene, result, person, hat, fps)
+    return encode((r.frame(f) for f in (range(r.stage.T) if frames is None else frames)), path, fps)
+
+
+def encode(pictures, path, fps=24, crf=25):
+    """Write W x W RGB pictures as an H.264 video."""
     ffmpeg = _find_ffmpeg()
     if ffmpeg is None:
         raise RuntimeError("Painted scenes need ffmpeg")
-    r = Renderer(name, scene, result, person, hat, fps)
     command = [
         ffmpeg,
         "-loglevel",
@@ -5317,7 +5322,7 @@ def render(name, scene, result, path, person=None, hat=False, fps=24, frames=Non
         "-c:v",
         "libx264",
         "-crf",
-        "25",
+        str(crf),
         "-preset",
         "medium",
         "-pix_fmt",
@@ -5328,8 +5333,8 @@ def render(name, scene, result, path, person=None, hat=False, fps=24, frames=Non
     ]
     pipe = subprocess.Popen(command, stdin=subprocess.PIPE)
     try:
-        for f in (range(r.stage.T) if frames is None else frames):
-            pipe.stdin.write(r.frame(f).tobytes())
+        for picture in pictures:
+            pipe.stdin.write(picture.tobytes())
     finally:
         pipe.stdin.close()
         code = pipe.wait()
