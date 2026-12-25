@@ -354,6 +354,16 @@ class PaintedVideoTests(unittest.TestCase):
             render("puppet", scene, result, path)
             self.assertGreater(os.path.getsize(path), 1000)
 
+    @unittest.skipIf(__import__("shutil").which("ffmpeg") is None, "needs ffmpeg")
+    def test_busy_pictures_stay_under_the_telegram_limit(self):
+        from painted_scenes import MAX_KBPS, W, encode
+        self.assertLess(MAX_KBPS * 1000 / 8 * (15 + 1), 10e6)      # 15 s and a full buffer
+        noise = np.random.default_rng(0).integers(0, 256, (W, W, 3), np.uint8)
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "x.mp4")
+            encode((np.roll(noise, 37 * f, 0) for f in range(48)), path)
+            self.assertLess(os.path.getsize(path), 1.1 * MAX_KBPS * 1000 / 8 * (2 + 1))
+
 
 if __name__ == "__main__":
     unittest.main()

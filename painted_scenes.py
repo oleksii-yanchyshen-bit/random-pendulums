@@ -5299,8 +5299,13 @@ def render(name, scene, result, path, person=None, hat=False, fps=24, frames=Non
     return encode((r.frame(f) for f in (range(r.stage.T) if frames is None else frames)), path, fps)
 
 
+# Telegram does not read the size, length and preview of a video above 10 MB and shows
+# it as a tiny one. At this rate the usual 15 seconds stay below that.
+MAX_KBPS = 4800
+
+
 def encode(pictures, path, fps=24, crf=25):
-    """Write W x W RGB pictures as an H.264 video."""
+    """Write W x W RGB pictures as an H.264 video small enough for Telegram."""
     ffmpeg = _find_ffmpeg()
     if ffmpeg is None:
         raise RuntimeError("Painted scenes need ffmpeg")
@@ -5323,6 +5328,10 @@ def encode(pictures, path, fps=24, crf=25):
         "libx264",
         "-crf",
         str(crf),
+        "-maxrate",
+        f"{MAX_KBPS}k",
+        "-bufsize",
+        f"{MAX_KBPS}k",
         "-preset",
         "medium",
         "-pix_fmt",
