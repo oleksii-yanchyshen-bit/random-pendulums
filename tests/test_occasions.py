@@ -10,6 +10,7 @@ import numpy as np
 
 import generate_pendulum_simulation as gen
 from artists import ARTISTS
+from phosphor import PHOSPHOR_SCENES
 from portraits import CHARACTER, LOOKS
 from occasions import (DAYS, FESTIVALS, PEOPLE, SHARED, SIGNATURE, SUNDAYS, THEMES, Occasion, greeting, occasions_for,
                        orthodox_easter, vyshyvanka_day)
@@ -64,7 +65,7 @@ class CalendarTests(unittest.TestCase):
         days = [occasion_for(date(2027, 1, 1) + timedelta(n)) for n in range(365)]
         self.assertEqual(sum(o is not None and o.kind == "birthday" for o in days),
                          len({(p.born.month, p.born.day) for p in PEOPLE.values()}))
-        self.assertEqual(sum(o is not None and o.kind == "holiday" for o in days), 12)   # minus New Year, Newton and Kepler
+        self.assertEqual(sum(o is not None and o.kind == "holiday" for o in days), 11)   # minus New Year, Newton, Kepler and von Neumann
         self.assertEqual([o.festival for o in days if o and o.kind == "festival"],
                          ["new_year", "valentine", "shamrock", "april_fish", "cosmos", "pysanka", "vyshyvanka",
                           "sunflower", "mykolai"])   # Einstein, Turing and Hokusai come first on theirs
@@ -145,8 +146,8 @@ class CalendarTests(unittest.TestCase):
 
 class PaintedSceneTests(unittest.TestCase):
     def test_every_scene_has_a_painter_and_a_ground(self):
-        self.assertEqual(set(PAINTED_SCENES), set(PAINTERS) | set(ARTISTS))
-        self.assertEqual(set(PAINTED_SCENES), set(GROUNDS) | set(ARTISTS))
+        self.assertEqual(set(PAINTED_SCENES), set(PAINTERS) | set(ARTISTS) | set(PHOSPHOR_SCENES))
+        self.assertEqual(set(PAINTED_SCENES), set(GROUNDS) | set(ARTISTS) | set(PHOSPHOR_SCENES))
         self.assertFalse(set(ARTISTS) & (set(PAINTERS) | set(GROUNDS)))   # artists share nothing with the house style
 
     def test_artists_are_portrayed_in_their_own_scenes(self):

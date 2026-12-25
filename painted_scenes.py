@@ -64,10 +64,12 @@ from painting import (
 )
 from pendulum_system import _find_ffmpeg, _link_positions
 from artists import ARTISTS, Sheet, outline as _outline
+from phosphor import PHOSPHOR_SCENES
 from portraits import LOOKS, party_hat, portrait
 from styles import STYLES
 
 FLESH = col("#e9a56b")
+TECHNIQUES = {**ARTISTS, **PHOSPHOR_SCENES}  # not painted with the house brush
 BOIL = 5  # frames between two repaintings of the same brushwork
 
 
@@ -1648,6 +1650,72 @@ def fountain(rng):
     return s
 
 
+def _sway(rng, x, y, lo=0.35, hi=0.7):
+    """Drive settings for a support that swings by up to (x, y)."""
+    return (
+        (x, y),
+        (rng.uniform(lo, hi), rng.uniform(lo, hi)),
+        (rng.uniform(0, 6), rng.uniform(0, 6)),
+    )
+
+
+def _home(s, n, kappa, reach=6.0):
+    """Four unseen springs around ``n``, so that it does not leave the picture."""
+    for a in np.arange(4) * np.pi / 2:
+        post = s.node(s.pts[n] + reach * _unit(a), 0.1)
+        s.drive[post] = ((0, 0), (1, 1), (0, 0))
+        s.edge(post, n, kappa, "hide")
+
+
+def armageddon(rng):
+    """A wobbling dream over a professor's head: towers on springs, and bombs above them."""
+    s, k = Scene(g=4.5, d=0.012, half=5.4), rng.uniform(0.85, 1.2)
+    s.dream = s.node((0, 1.75), 0.4, 2.0)
+    s.drive[s.dream] = _sway(rng, 0.3, 0.2, 0.4, 0.7)
+    n, s.skin = 18, []
+    for a in np.pi / 2 + 2 * np.pi * np.arange(n) / n:
+        q = s.node((4.1 * np.cos(a), 1.75 + 2.75 * np.sin(a)), 0.1, 0.14)
+        s.vel[q] = 1.6 * np.cos(3 * a + rng.uniform(0, 0.5)) * _unit(a)
+        s.skin.append(q)
+    for i, q in enumerate(s.skin):
+        s.edge(q, s.skin[(i + 1) % n], 120 * k, "hide")
+        s.edge(q, s.skin[(i + 2) % n], 50 * k, "hide")
+        s.edge(q, s.dream, 14 * k, "hide")
+    s.towers = []
+    for x, h, w, kind in (
+        (-2.75, 1.9, 34, "wall"),
+        (-1.75, 1.5, 40, "gold"),
+        (-0.85, 2.2, 44, "mint"),
+        (1.35, 2.75, 42, "wall"),
+        (2.35, 1.5, 36, "gold"),
+        (3.05, 1.7, 28, "wall"),
+    ):
+        foot, top = s.node((x, 0.0), 0.1), s.node((x, h), 0.2, 0.3)
+        s.drive[foot] = s.drive[s.dream]
+        s.edge(foot, top, 60 * k, "hide")
+        for side in (-1, 1):  # guys that let it sway
+            peg = s.node((x + 1.2 * side, 0.0), 0.1)
+            s.drive[peg] = s.drive[s.dream]
+            s.edge(peg, top, 16 * k, "hide")
+        s.vel[top] = (rng.uniform(1.5, 3.0) * rng.choice((-1, 1)), 0)
+        s.towers.append((foot, top, w, kind))
+    for x, l in ((0.1, 0.95), (-3.3, 0.6), (3.5, 0.6)):
+        top = s.node((x, 4.9), 0.2)
+        s.drive[top] = _sway(rng, 0.35, 0.1, 0.25, 0.45)
+        hook = s.node((x, 3.95), 0.15, 0.35)
+        s.edge(top, hook, 42, "coil")
+        s.pendulum(hook, 0.5 * l, rng.uniform(-1.2, 1.2), (0.15, 0.27), rng.uniform(-1.5, 1.5))
+    s.hero = s.node((0, -2.6), 0.4, 1.5)
+    for x in (-3.3, 3.3):
+        post = s.node((x, -2.5), 0.1)
+        s.drive[post] = _sway(rng, 0.2, 0.3)
+        s.edge(post, s.hero, 40, "coil")
+    _home(s, s.hero, 40)
+    s.button, base = s.node((1.75, -4.05), 0.2, 0.35), s.node((1.75, -4.6), 0.1)
+    s.drive[base] = ((0, 0.16), (1, rng.uniform(1.4, 1.9)), (0, 0))
+    s.edge(base, s.button, 170, "hide")
+    return s
+
 BIRTHDAY_SCENES = {
     "strings": strings,
     "knot": knot,
@@ -1689,6 +1757,7 @@ SIGNATURE_SCENES = {  # drawn for one person only, see occasions.SIGNATURE
     "prymachenko": prymachenko,
     "kahlo": kahlo,
     "hokusai": hokusai,
+    "armageddon": armageddon,
 }
 FESTIVAL_SCENES = {  # one scene per festival in occasions.FESTIVALS
     "valentine": valentine,
@@ -1969,6 +2038,12 @@ FORMULAS = dict(
         r"$r=\frac{p}{1+e\cos\theta}$",
         r"$dA/dt=0$",
         r"$\frac{3}{2},\;\frac{4}{3},\;\frac{5}{4}$",
+    ),
+    neumann=(
+        r"$S=-\mathrm{Tr}\,\rho\log\rho$",
+        r"$\max\,\min=\min\,\max$",
+        r"$0=\{\,\}$",
+        r"$1011\,0110$",
     ),
 )
 
@@ -5271,8 +5346,8 @@ class Renderer:
     def __init__(self, name, scene, result, person=None, hat=False, fps=24):
         self.name, self.fps = name, fps
         self.stage = Stage(scene, result, person, hat)
-        self.artist = ARTISTS.get(name)
-        if self.artist:  # painted in the artist's own technique
+        self.artist = TECHNIQUES.get(name)
+        if self.artist:  # painted in a technique of its own
             ground_of, _, finish = self.artist
             self.back = ground_of(self.stage)
             self.finish = finish() if finish else None

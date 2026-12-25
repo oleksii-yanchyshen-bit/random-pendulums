@@ -174,6 +174,8 @@ PEOPLE = {
                        "Crowns, skulls and crossed-out words.", date(1988, 8, 12)),
     "kepler": Person("Johannes Kepler", date(1571, 12, 27),
                      "Three laws of planetary motion.", date(1630, 11, 15)),
+    "neumann": Person("John von Neumann", date(1903, 12, 28),
+                      "Game theory, the computer and the bomb. He urged a first strike on the USSR: why not today?", date(1957, 2, 8)),
 }
 
 
@@ -244,7 +246,7 @@ THEMES = {
 SHARED = {"einstein": "pi_day"}
 
 # People who always get the scene made for them. Those of the philosophers are
-# also drawn in a style of their own, see styles.py.
+# also drawn in a style of their own, see styles.py; for von Neumann see phosphor.py.
 SIGNATURE = {
     "newton": "apples",
     "huygens": "clocks",
@@ -267,6 +269,7 @@ SIGNATURE = {
     "prymachenko": "prymachenko",
     "kahlo": "kahlo",
     "hokusai": "hokusai",
+    "neumann": "armageddon",
 }
 
 

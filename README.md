@@ -33,7 +33,7 @@ and a legend; it also takes over by itself if the paper drawing fails.
 
 On some days a hand-painted scene replaces the random one (`occasions.py`):
 
-- Birthdays of 79 people: scientists and mathematicians, philosophers and artists. A
+- Birthdays of 80 people: scientists and mathematicians, philosophers and artists. A
   painted portrait inside one of 13 elastic scenes (`strings`, `knot`, `stars`, `ufo`,
   `octopus`, `wormhole`, `branes`, `rose`, `balloon`, `stave`, `clocks`, `coils`,
   `apples`), or in a scene made for that person alone.
@@ -84,7 +84,7 @@ On some days a hand-painted scene replaces the random one (`occasions.py`):
 | 22 Jun | Bruno Latour | 22 Dec | Jean-Michel Basquiat |
 | 23 Jun | Alan Turing | 25 Dec | Isaac Newton |
 | 6 Jul | Frida Kahlo | 27 Dec | Johannes Kepler |
-| 14 Jul | Gustav Klimt | | |
+| 14 Jul | Gustav Klimt | 28 Dec | John von Neumann |
 
 People born on the same day get a post each, and so does a festival that falls on a
 birthday. Newton and Hooke are listed by the calendar then used in England. No
@@ -151,6 +151,11 @@ springs, pendulums and faces of their own:
 | `prymachenko` | Gouache beasts covered with ornament |
 | `basquiat` | Oil stick over torn blocks of acrylic, crossed-out formulas |
 | `horndeski` | Swirling landscape, poured enamel, a frame with a score and a Lagrangian |
+
+Von Neumann has `armageddon` (`phosphor.py`): a beam on the phosphor screen of a cold
+war computer draws his dream of a first strike on Moscow, and his minimax theorem for
+299 bombs against 5. The payoffs are invented; the numbers of bombs are the estimates
+for 1950.
 
 Bosch's birthday is unknown, and Horndeski's is not confirmed well enough, so these
 two only appear on Sundays.
@@ -251,6 +256,7 @@ MPLBACKEND=Agg python -m unittest discover -s tests -v
 - `styles.py` — television, blueprint, collage and other whole-picture styles
 - `paper_look.py` — the ordinary scenes drawn on white paper
 - `artists.py` — scenes in the techniques of particular artists
+- `phosphor.py` — von Neumann's dream drawn by a beam on a phosphor screen
 - `portraits.py` — painted portraits, `painting.py` — brush strokes and small objects
 - `elastic_previews.py` — local previews of the original three elastic examples
 - `pendulum_mesh_previews.py` — local previews of a mesh hung from two pendulums
