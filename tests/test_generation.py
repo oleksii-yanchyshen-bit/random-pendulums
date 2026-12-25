@@ -23,7 +23,7 @@ class GenerationTests(unittest.TestCase):
         self.addCleanup(self.env.stop)
         # An ordinary day: CI also runs on birthdays and holidays, when a
         # random run would pick a painted scene (see test_occasions.py).
-        ordinary = patch.object(gen, "occasion_for", return_value=None)
+        ordinary = patch.object(gen, "occasions_for", return_value=[])
         ordinary.start()
         self.addCleanup(ordinary.stop)
 

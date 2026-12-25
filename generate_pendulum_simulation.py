@@ -19,8 +19,8 @@ by chains around a circle). Random elastic nets (scattered masses,
 often around a hole) come up too. The older rings of spring-coupled pendulums
 (--scene pendulum_ring) are available but not drawn at random.
 
-Some days are special (see occasions.py): on string theorists' birthdays,
-eight festivals and from 24 December to 7 January a painted scene replaces the random one.
+Some days are special (see occasions.py): on birthdays of physicists and
+philosophers, twelve festivals and from 24 December to 7 January a painted scene replaces the random one.
 Without Telegram credentials, the script just writes an MP4 to disk.
 --no-post always keeps the result local, even with credentials set.
 
@@ -47,8 +47,8 @@ from typing import Optional
 import numpy as np
 
 from elastic_scenes import ELASTIC_SCENES
-from occasions import PEOPLE, THEMES, Occasion, greeting, occasion_for
-from painted_scenes import BIRTHDAY_SCENES, HOLIDAY_SCENES, PAINTED_SCENES
+from occasions import PEOPLE, SIGNATURE, THEMES, Occasion, greeting, occasions_for
+from painted_scenes import BIRTHDAY_SCENES, HOLIDAY_SCENES, PAINTED_SCENES, SIGNATURE_SCENES
 from painted_scenes import render as render_painted
 from pendulum_system import (
     simulate_network,
@@ -105,8 +105,10 @@ def select_scene(rng: np.random.Generator, requested: str = "random") -> str:
 
 
 def select_for_occasion(rng: np.random.Generator, occasion: Occasion) -> str:
-    if occasion.kind == "festival":
+    if occasion.festival:
         return occasion.festival
+    if occasion.person in SIGNATURE:
+        return SIGNATURE[occasion.person]
     family = BIRTHDAY_SCENES if occasion.kind == "birthday" else HOLIDAY_SCENES
     names = list(family)
     if occasion.person and PEOPLE[occasion.person].died:
@@ -666,8 +668,9 @@ def parse_args(argv=None) -> argparse.Namespace:
         p.error("--n-frames must be at least 2")
     if args.max_links < 0 or args.attempt_timeout < 0:
         p.error("--max-links and --attempt-timeout must be non-negative")
-    if args.person and args.scene not in ("random", *BIRTHDAY_SCENES):
-        p.error("--person needs a birthday scene: " + ", ".join(BIRTHDAY_SCENES))
+    portraits = (*BIRTHDAY_SCENES, *SIGNATURE_SCENES, "pi_day")
+    if args.person and args.scene not in ("random", *portraits):
+        p.error("--person needs a birthday scene: " + ", ".join(portraits))
     if not args.no_post and bool(args.token) != bool(args.channel):
         p.error("--token and --channel (or TG_TOKEN and TG_CHANNEL) must be set together")
     return args
@@ -681,8 +684,24 @@ def main(argv=None) -> int:
     )
     for noisy in ("matplotlib", "PIL", "asyncio", "httpx", "httpcore", "telegram"):
         logging.getLogger(noisy).setLevel(logging.WARNING)
-    log = logging.getLogger("pendulum-bot")
+    day = args.date or datetime.now(timezone.utc).date()
+    occasions = [] if args.no_occasions else occasions_for(day)
+    if args.person:                          # an explicit portrait, maybe on somebody else's day
+        occasions = [o for o in occasions if o.person == args.person]
+    elif args.scene != "random":             # one scene, one post: its owner's if they are there
+        occasions.sort(key=lambda o: args.scene not in (SIGNATURE.get(o.person), o.festival))
+        occasions = occasions[:1]
+    base, ext = os.path.splitext(args.output or f"pendulum_{int(time.time())}.mp4")
+    code, used = 0, set()
+    for i, occasion in enumerate(occasions or [None]):
+        # A failed post must not take the day's other one with it.
+        code = max(code, make_post(args, occasion, f"{base}.{i + 1}{ext}" if i else base + ext, used))
+    return code
 
+
+def make_post(args, occasion: Optional[Occasion], out_path: str, used: set) -> int:
+    """Simulate, render and publish one animation; `used` holds the day's earlier scenes."""
+    log = logging.getLogger("pendulum-bot")
     rng = np.random.default_rng(args.seed)
     if args.seed is None:
         seed_used = int(rng.integers(0, 2 ** 31 - 1))
@@ -693,19 +712,22 @@ def main(argv=None) -> int:
     # Separate the family draw so --scene TYPE --seed N reproduces the
     # same parameters as a random run, including historical classic seeds.
     scene_rng = np.random.default_rng(np.random.SeedSequence(seed_used).spawn(1)[0])
-    day = args.date or datetime.now(timezone.utc).date()
-    occasion = None if args.no_occasions else occasion_for(day)
-    if args.person and not (occasion and occasion.person == args.person):
-        occasion = None                      # an explicit portrait on somebody else's day
     if args.scene != "random":
         scene = select_scene(scene_rng, args.scene)
     elif occasion or args.person:
-        scene = select_for_occasion(scene_rng, occasion or Occasion("birthday", args.person))
+        wanted = occasion or Occasion("birthday", args.person)
+        scene = select_for_occasion(scene_rng, wanted)
+        while scene in used:
+            scene = select_for_occasion(scene_rng, wanted)
     else:
         scene = select_scene(scene_rng)
+    used.add(scene)
     person = None
-    if scene in BIRTHDAY_SCENES:
-        person = args.person or (occasion and occasion.person) or "witten"
+    if scene in BIRTHDAY_SCENES or scene in SIGNATURE_SCENES:
+        owner = next((key for key, name in SIGNATURE.items() if name == scene), "witten")
+        person = args.person or (occasion and occasion.person) or owner
+    elif scene == "pi_day":                  # Einstein's birthday
+        person = args.person or (occasion and occasion.person)
     log.info("Scene: %s%s", scene, f" ({person})" if person else "")
 
     chosen: Optional[dict] = None
@@ -791,7 +813,6 @@ def main(argv=None) -> int:
                   "by --max-links %d.", attempt, skipped, args.max_links)
         return 1
 
-    out_path = args.output or f"pendulum_{int(time.time())}.mp4"
     log.info("Rendering animation to %s", out_path)
     t0 = time.time()
     if scene in PAINTED_SCENES:

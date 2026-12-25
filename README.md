@@ -26,39 +26,69 @@ not a fixed weekly schedule.
 
 On some days a hand-painted scene replaces the random one (`occasions.py`):
 
-- Birthdays of 14 string theorists: a painted portrait inside one of ten
+- Birthdays of 32 physicists and mathematicians and 11 philosophers: a painted portrait inside one of 13
   elastic scenes: `strings`, `knot`, `stars`, `ufo`, `octopus`, `wormhole`, `branes`,
-  `rose`, `balloon`, `stave`.
-- Eight festivals, each with a scene of its own (second table).
+  `rose`, `balloon`, `stave`, `clocks`, `coils`, `apples`.
+- Twelve festivals, each with a scene of its own (second table).
 - 24 December to 7 January: one of `tree`, `garland`, `sleigh`, `dance`, `puppet`.
 
 | Date | Person | Date | Person |
 | --- | --- | --- | --- |
-| 18 Jan | Yoichiro Nambu | 1 Aug | Cumrun Vafa |
-| 9 Feb | Brian Greene | 26 Aug | Edward Witten |
-| 19 Feb | David Gross | 7 Sep | Gabriele Veneziano |
-| 16 May | Joseph Polchinski | 10 Sep | Juan Maldacena |
-| 22 May | Michael Green | 22 Sep | Nathan Seiberg |
-| 16 Jun | Leonard Susskind | 27 Sep | Alexander Polyakov |
-| 30 Jul | Andrew Strominger | 22 Nov | John Schwarz |
+| 13 Jan | Paul Feyerabend | 18 Jul | Thomas Kuhn |
+| 18 Jan | Yoichiro Nambu | 27 Jul | Jean Baudrillard |
+| 18 Jan | Gilles Deleuze | 28 Jul | Karl Popper |
+| 25 Jan | Joseph-Louis Lagrange | 30 Jul | Andrew Strominger |
+| 9 Feb | Brian Greene | 1 Aug | Cumrun Vafa |
+| 15 Feb | Galileo Galilei | 4 Aug | William Rowan Hamilton |
+| 19 Feb | David Gross | 8 Aug | Paul Dirac |
+| 4 Mar | George Gamow | 21 Aug | Mykola Bogolyubov |
+| 14 Mar | Albert Einstein, in the Pi Day scene | 26 Aug | Edward Witten |
+| 23 Mar | Emmy Noether | 7 Sep | Gabriele Veneziano |
+| 14 Apr | Christiaan Huygens | 10 Sep | Juan Maldacena |
+| 15 Apr | Leonhard Euler | 18 Sep | Léon Foucault |
+| 26 Apr | Ludwig Wittgenstein | 22 Sep | Nathan Seiberg |
+| 29 Apr | Henri Poincaré | 24 Sep | Mykhailo Ostrohradsky |
+| 11 May | Richard Feynman | 27 Sep | Alexander Polyakov |
+| 16 May | Joseph Polchinski | 4 Oct | Richard Rorty |
+| 22 May | Michael Green | 15 Oct | Michel Foucault |
+| 23 May | Edward Lorenz | 15 Oct | Friedrich Nietzsche |
+| 6 Jun | Aleksandr Lyapunov | 9 Nov | Imre Lakatos |
+| 16 Jun | Leonard Susskind | 22 Nov | John Schwarz |
+| 15 Jul | Jacques Derrida | 25 Dec | Isaac Newton |
+| 18 Jul | Robert Hooke | | |
+
+People born on the same day get a post each, and so does a festival that falls on a
+birthday. Newton and Hooke are listed by the calendar then used in England. No
+portrait of Hooke survives, so his follows written descriptions.
 
 | Date | Festival | Scene |
 | --- | --- | --- |
+| 1 Jan | New Year | `new_year` |
 | 14 Feb | Valentine's Day | `valentine` |
 | 14 Mar | Pi Day | `pi_day` |
 | 17 Mar | St Patrick's Day | `shamrock` |
+| 1 Apr | April Fools' Day, upside down | `april_fish` |
 | 12 Apr | Day of Human Space Flight | `cosmos` |
 | Orthodox Easter (moves) | Easter | `pysanka` |
+| Third Thursday of May | Vyshyvanka Day, in cross-stitch | `vyshyvanka` |
 | 23 Jun | Kupala Night | `kupala` |
 | 24 Aug | Independence Day of Ukraine | `sunflower` |
 | 31 Oct | Halloween | `pumpkin` |
+| 6 Dec | Saint Nicholas Day | `mykolai` |
 
-When two occasions meet, a birthday wins, then Easter, then the fixed days.
+When Easter meets another festival, Easter wins.
 
-Birthday and winter scenes are drawn at random from the day's family. Half of the time a birthday
-scene is taken from the person's own subject instead (`THEMES` in `occasions.py`):
-a wormhole for Susskind, D-branes for Polchinski, a knot for Witten. The day is taken in UTC.
-Preview any day, or any portrait, without posting:
+Birthday and winter scenes are drawn at random from the day's family. Half of the
+time a birthday scene is taken from the person's own subject instead (`THEMES` in
+`occasions.py`): a wormhole for Susskind, D-branes for Polchinski, a knot for
+Witten. Ten people always get the scene made for them (`SIGNATURE`): Newton
+`apples`, Huygens `clocks`, Hooke `coils`, Léon Foucault `pantheon` with his
+pendulum, Lorenz `butterfly` with two tracks on his attractor that start 0.001
+apart, and five philosophers in a style of their own (`styles.py`): Foucault
+`panopticon` under a searchlight, Baudrillard `television`, Feyerabend `collage`,
+Kuhn `duckrabbit` with a change of paradigm halfway, Wittgenstein `ladder` as a
+blueprint. The day is taken in UTC. Preview any day, or any portrait, without
+posting:
 
 ```bash
 python generate_pendulum_simulation.py --date 2027-06-16 --no-post -V -o susskind.mp4
@@ -151,6 +181,7 @@ MPLBACKEND=Agg python -m unittest discover -s tests -v
 - `elastic_scenes.py` — shared elastic ring, mesh, net and trampoline builders
 - `occasions.py` — the calendar of birthdays and holidays
 - `painted_scenes.py` — motion and drawing of the painted scenes
+- `styles.py` — television, blueprint, collage and other whole-picture styles
 - `portraits.py` — painted portraits, `painting.py` — brush strokes and small objects
 - `elastic_previews.py` — local previews of the original three elastic examples
 - `pendulum_mesh_previews.py` — local previews of a mesh hung from two pendulums

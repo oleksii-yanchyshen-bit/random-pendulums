@@ -1,4 +1,4 @@
-"""Painted portraits of string theorists, one brush stroke at a time.
+"""Painted portraits of physicists and philosophers, one brush stroke at a time.
 
 ``portrait`` draws anyone in ``PEOPLE``. A portrait is a set of features
 (hair, brows, glasses, nose, beard, clothes) laid over one common head, whose
@@ -35,6 +35,9 @@ DEFAULTS = dict(
     mouth_w=0.26,
     lip="#c9705f",
     beard=None,
+    mane=None,
+    stache=None,
+    stache_size=1.0,
     shadow=0.0,
     lines=0.4,
     blush=0.25,
@@ -343,6 +346,697 @@ LOOKS = dict(
             ribbon=("#2a56b0", "#e6b93a"),
         ),
     ),
+    einstein=dict(
+        skin="#dba47f",
+        hair=("#bdb8b2", "#e4e0da", "#fbf9f5"),
+        style="wavy",
+        mane="wild",
+        line=1.06,
+        recede=0.10,
+        top=1.52,
+        volume=0.9,
+        width=0.68,
+        jaw=0.58,
+        chin=0.34,
+        brow="#8b837b",
+        brow_w=0.10,
+        brow_tilt=-0.03,
+        eye="#4a2f1e",
+        eye_h=0.066,
+        nose=0.23,
+        tip=-0.32,
+        mouth="closed",
+        mouth_w=0.22,
+        stache=("#8f8780", "#c9c3bb", "#6f6862"),
+        lines=1.0,
+        wear=dict(kind="sweater", main="#5b6270", collar="#6c7482"),
+    ),
+    newton=dict(
+        skin="#e9bd9c",
+        hair=("#8d8276", "#b5aa9c", "#d6cdc0"),
+        style="back",
+        mane="long",
+        line=1.08,
+        recede=0.05,
+        top=1.44,
+        volume=0.5,
+        width=0.62,
+        jaw=0.50,
+        chin=0.26,
+        brow="#7a6a58",
+        brow_w=0.07,
+        brow_tilt=0.06,
+        eye="#5a5a4a",
+        eye_h=0.075,
+        nose=0.17,
+        tip=-0.37,
+        mouth="closed",
+        mouth_w=0.19,
+        lines=0.7,
+        wear=dict(kind="suit", main="#6e3a22", shirt="#f4efe4", jabot="#fbf8f0"),
+    ),
+    # No portrait of Hooke is known to survive; this one follows the descriptions
+    # by his friends Aubrey and Waller: pale, thin, grey-eyed, long brown hair.
+    hooke=dict(
+        skin="#ecd0b6",
+        hair=("#3e281a", "#5c3d28", "#7a5638"),
+        style="side",
+        mane="long",
+        line=1.12,
+        recede=0.08,
+        top=1.46,
+        volume=0.4,
+        width=0.63,
+        jaw=0.44,
+        chin=0.20,
+        brow="#4a3222",
+        brow_w=0.08,
+        brow_tilt=0.0,
+        eye="#8a949c",
+        eye_h=0.082,
+        nose=0.16,
+        tip=-0.33,
+        mouth="smile",
+        mouth_w=0.27,
+        blush=0.08,
+        lines=0.9,
+        wear=dict(kind="suit", main="#2f3a34", shirt="#e8e2d2", jabot="#efe9da"),
+    ),
+    huygens=dict(
+        skin="#efc3a2",
+        hair=("#2a1a12", "#452c1c", "#63422a"),
+        style="wavy",
+        mane="curls",
+        line=1.02,
+        recede=0.04,
+        top=1.56,
+        volume=0.8,
+        width=0.67,
+        jaw=0.58,
+        chin=0.34,
+        brow="#3a2518",
+        brow_w=0.075,
+        eye="#3f2a1c",
+        eye_h=0.075,
+        nose=0.19,
+        tip=-0.32,
+        mouth="smile",
+        mouth_w=0.22,
+        stache=("#3a2518", "#4a3020", "#2a1a12"),
+        stache_size=0.45,
+        lines=0.3,
+        blush=0.35,
+        wear=dict(kind="suit", main="#8a5a1e", shirt="#f6f1e6", jabot="#fffaf0"),
+    ),
+    foucault=dict(
+        skin="#e8b996",
+        hair=("#8a7a6c", "#a09080", "#b8a898"),
+        style="shaven",
+        line=1.34,
+        recede=-0.07,
+        top=1.36,
+        width=0.62,
+        jaw=0.52,
+        chin=0.28,
+        brow="#6a5442",
+        brow_w=0.075,
+        brow_tilt=0.03,
+        eye="#5f7d96",
+        eye_h=0.07,
+        glasses="horn",
+        nose=0.17,
+        tip=-0.3,
+        mouth="grin",
+        mouth_w=0.25,
+        lines=0.9,
+        wear={"kind": "sweater", "main": "#f1eee6", "collar": "#f7f5ef"},
+    ),
+    baudrillard=dict(
+        skin="#e39a7c",
+        hair=("#8b8680", "#b3aea8", "#d8d4ce"),
+        style="fringe",
+        line=1.12,
+        recede=-0.05,
+        top=1.36,
+        volume=1.0,
+        width=0.72,
+        jaw=0.68,
+        chin=0.42,
+        brow="#8b7f76",
+        brow_w=0.1,
+        eye="#4c4034",
+        eye_h=0.058,
+        glasses="square",
+        nose=0.23,
+        tip=-0.3,
+        mouth="closed",
+        mouth_w=0.25,
+        lines=0.9,
+        blush=0.45,
+        wear={"kind": "sweater", "main": "#1d3a44", "collar": "#7f9cc4"},
+    ),
+    popper=dict(
+        skin="#e6b595",
+        hair=("#8f8d8a", "#bab7b3", "#e4e2de"),
+        style="back",
+        line=1.18,
+        recede=0.12,
+        top=1.4,
+        volume=0.35,
+        width=0.63,
+        jaw=0.54,
+        chin=0.3,
+        brow="#5d5650",
+        brow_w=0.1,
+        brow_tilt=-0.03,
+        eye="#6a7f8c",
+        eye_h=0.06,
+        nose=0.22,
+        tip=-0.36,
+        mouth="closed",
+        mouth_w=0.24,
+        lines=1.0,
+        wear={"kind": "suit", "main": "#4a4f5a", "shirt": "#f0eee8", "tie": "#7a2f38"},
+    ),
+    kuhn=dict(
+        skin="#e5ae8c",
+        hair=("#2d241f", "#463a32", "#5e5047"),
+        style="back",
+        line=1.22,
+        recede=0.14,
+        top=1.4,
+        volume=0.5,
+        width=0.69,
+        jaw=0.62,
+        chin=0.36,
+        brow="#2d241f",
+        brow_w=0.09,
+        eye="#4a3626",
+        eye_h=0.06,
+        glasses="horn",
+        nose=0.23,
+        tip=-0.32,
+        mouth="smile",
+        mouth_w=0.25,
+        lines=0.6,
+        wear={"kind": "suit", "main": "#8a8578", "shirt": "#f6f4ee", "tie": "#b08a3a"},
+    ),
+    lakatos=dict(
+        skin="#e9bd9d",
+        hair=("#6f675f", "#958c82", "#bab2a8"),
+        style="fringe",
+        line=1.24,
+        recede=-0.04,
+        top=1.42,
+        volume=0.6,
+        width=0.61,
+        jaw=0.49,
+        chin=0.24,
+        brow="#4a4038",
+        brow_w=0.08,
+        eye="#54646e",
+        eye_h=0.07,
+        glasses="horn",
+        nose=0.18,
+        tip=-0.3,
+        mouth="smile",
+        mouth_w=0.22,
+        lines=0.7,
+        wear={"kind": "suit", "main": "#1f2126", "shirt": "#f4f2ec", "tie": "#aeb2b8"},
+    ),
+    feyerabend=dict(
+        skin="#dfa27f",
+        hair=("#6a625a", "#968e85", "#c0b9b0"),
+        style="wavy",
+        line=1.12,
+        recede=0.12,
+        top=1.48,
+        volume=0.8,
+        width=0.65,
+        jaw=0.55,
+        chin=0.28,
+        brow="#5b5048",
+        brow_w=0.09,
+        brow_tilt=-0.05,
+        eye="#4d6b82",
+        eye_h=0.066,
+        glasses="round",
+        nose=0.2,
+        tip=-0.33,
+        mouth="grin",
+        mouth_w=0.28,
+        lines=1.0,
+        wear={"kind": "sweater", "main": "#a83a2e", "collar": "#e8c24a"},
+    ),
+    rorty=dict(
+        skin="#e9b697",
+        hair=("#c2beb8", "#e4e1dc", "#faf8f4"),
+        style="side",
+        line=1.04,
+        recede=0.06,
+        top=1.48,
+        volume=0.6,
+        width=0.68,
+        jaw=0.62,
+        chin=0.36,
+        brow="#a39c94",
+        brow_w=0.13,
+        brow_tilt=-0.04,
+        eye="#55707f",
+        eye_h=0.055,
+        nose=0.21,
+        tip=-0.31,
+        mouth="closed",
+        mouth_w=0.23,
+        lines=1.0,
+        wear={"kind": "suit", "main": "#6a7a62", "shirt": "#f5f2ea"},
+    ),
+    deleuze=dict(
+        skin="#dda685",
+        hair=("#7d756d", "#a29a91", "#c8c1b8"),
+        style="side",
+        line=1.16,
+        recede=0.08,
+        top=1.42,
+        volume=0.9,
+        mane="collar",
+        width=0.64,
+        jaw=0.53,
+        chin=0.28,
+        brow="#4e443c",
+        brow_w=0.1,
+        brow_tilt=-0.02,
+        eye="#3d2c20",
+        eye_h=0.062,
+        nose=0.21,
+        tip=-0.33,
+        mouth="smile",
+        mouth_w=0.22,
+        lines=1.0,
+        wear={"kind": "sweater", "main": "#25262b", "collar": "#e9e7e0"},
+    ),
+    derrida=dict(
+        skin="#c98d68",
+        hair=("#cfcbc5", "#ebe8e3", "#ffffff"),
+        style="back",
+        line=1.02,
+        recede=0.05,
+        top=1.68,
+        volume=1.0,
+        width=0.65,
+        jaw=0.55,
+        chin=0.32,
+        brow="#4a3c32",
+        brow_w=0.11,
+        brow_tilt=0.02,
+        eye="#2e2018",
+        eye_h=0.062,
+        nose=0.21,
+        tip=-0.32,
+        mouth="closed",
+        mouth_w=0.24,
+        lines=0.8,
+        wear={"kind": "suit", "main": "#8fa3bd", "shirt": "#23324e", "tie": "#141c2c"},
+    ),
+    nietzsche=dict(
+        skin="#e7b492",
+        hair=("#4b3220", "#6a4a30", "#8a6444"),
+        style="back",
+        line=1.12,
+        recede=0.04,
+        top=1.52,
+        volume=0.5,
+        width=0.64,
+        jaw=0.54,
+        chin=0.3,
+        brow="#4a3120",
+        brow_w=0.12,
+        brow_tilt=0.09,
+        eye="#4c4a3a",
+        eye_h=0.068,
+        nose=0.18,
+        tip=-0.3,
+        mouth="closed",
+        mouth_w=0.2,
+        stache=("#4b3220", "#6a4a30", "#38240f"),
+        stache_size=2.7,
+        lines=0.5,
+        wear={"kind": "suit", "main": "#1c1c20", "shirt": "#f4f1ea", "bow": "#26262c"},
+    ),
+    wittgenstein=dict(
+        skin="#e3b393",
+        hair=("#33251b", "#4e3a2b", "#6b513c"),
+        style="wavy",
+        line=1.1,
+        recede=0.02,
+        top=1.6,
+        volume=0.45,
+        width=0.6,
+        jaw=0.49,
+        chin=0.27,
+        brow="#33251b",
+        brow_w=0.09,
+        brow_tilt=0.06,
+        eye="#5c7f96",
+        eye_h=0.08,
+        nose=0.17,
+        tip=-0.29,
+        mouth="closed",
+        mouth_w=0.19,
+        lines=0.9,
+        wear={"kind": "suit", "main": "#8a7a62", "shirt": "#ece8dc"},
+    ),
+    galileo=dict(
+        skin="#dca27e",
+        hair=("#8a7f74", "#aba096", "#cbc2b8"),
+        style="fringe",
+        line=1.26,
+        recede=-0.05,
+        top=1.38,
+        volume=0.5,
+        width=0.64,
+        jaw=0.54,
+        chin=0.3,
+        brow="#8a7a6a",
+        brow_w=0.09,
+        brow_tilt=0.03,
+        eye="#4a3626",
+        eye_h=0.066,
+        nose=0.2,
+        tip=-0.32,
+        mouth="closed",
+        mouth_w=0.2,
+        beard=("#c9bfb2", "#a99e92", "#8a7f74", "#e0d8cc"),
+        lines=1.0,
+        wear={"kind": "sweater", "main": "#1a1819", "collar": "#f4f0e6"},
+    ),
+    leon_foucault=dict(
+        skin="#e9b997",
+        hair=("#7a5a3c", "#96714c", "#b08a60"),
+        style="side",
+        line=1.14,
+        recede=0.1,
+        top=1.44,
+        volume=0.8,
+        width=0.65,
+        jaw=0.57,
+        chin=0.3,
+        brow="#6a4e34",
+        brow_w=0.075,
+        brow_tilt=-0.03,
+        eye="#6c8494",
+        eye_h=0.06,
+        nose=0.18,
+        tip=-0.28,
+        mouth="closed",
+        mouth_w=0.2,
+        stache=("#7a5a3c", "#96714c", "#6a4c30"),
+        stache_size=1.1,
+        goatee="#7a5a3c",
+        lines=0.5,
+        wear={"kind": "suit", "main": "#6b5138", "shirt": "#f4f0e6", "bow": "#3a2a22"},
+    ),
+    poincare=dict(
+        skin="#e7b391",
+        hair=("#5e5146", "#7c6e62", "#9a8c80"),
+        style="back",
+        line=1.12,
+        recede=0.08,
+        top=1.46,
+        volume=0.4,
+        width=0.65,
+        jaw=0.57,
+        chin=0.32,
+        brow="#5a4c40",
+        brow_w=0.09,
+        eye="#4a3a2c",
+        eye_h=0.06,
+        glasses="round",
+        nose=0.21,
+        tip=-0.32,
+        mouth="closed",
+        mouth_w=0.2,
+        beard=("#8c7e70", "#6e6054", "#54483e", "#a89a8c"),
+        lines=0.7,
+        wear={"kind": "suit", "main": "#23262e", "shirt": "#f6f3ea", "bow": "#1a1a1e"},
+    ),
+    lyapunov=dict(
+        skin="#ecbd9c",
+        hair=("#1e1713", "#33271f", "#46372c"),
+        style="side",
+        line=1.06,
+        recede=0.05,
+        top=1.52,
+        volume=0.4,
+        width=0.61,
+        jaw=0.52,
+        chin=0.28,
+        brow="#1e1713",
+        brow_w=0.1,
+        brow_tilt=0.05,
+        eye="#33241a",
+        eye_h=0.072,
+        nose=0.17,
+        tip=-0.3,
+        mouth="closed",
+        mouth_w=0.18,
+        beard=("#33271f", "#241b15", "#17110d", "#4a3a2e"),
+        lines=0.3,
+        wear={"kind": "suit", "main": "#24242a", "shirt": "#f2efe6", "tie": "#17171b"},
+    ),
+    lorenz=dict(
+        skin="#ecb596",
+        hair=("#c4c0ba", "#dedad4", "#f4f1ec"),
+        style="fringe",
+        line=1.28,
+        recede=-0.06,
+        top=1.42,
+        volume=0.35,
+        width=0.64,
+        jaw=0.55,
+        chin=0.32,
+        brow="#a89e94",
+        brow_w=0.08,
+        eye="#5f8298",
+        eye_h=0.055,
+        nose=0.2,
+        tip=-0.33,
+        mouth="grin",
+        mouth_w=0.29,
+        lines=1.0,
+        wear={"kind": "suit", "main": "#1e2128", "shirt": "#f8f6f0", "tie": "#3c5a80"},
+    ),
+    lagrange=dict(
+        skin="#e8b898",
+        hair=("#c8c2b8", "#e2ddd4", "#faf7f0"),
+        style="back",
+        line=1.2,
+        recede=0.1,
+        top=1.44,
+        volume=0.9,
+        width=0.61,
+        jaw=0.5,
+        chin=0.27,
+        brow="#8a7c6c",
+        brow_w=0.075,
+        brow_tilt=-0.03,
+        eye="#4c3c2e",
+        eye_h=0.066,
+        nose=0.2,
+        tip=-0.36,
+        mouth="closed",
+        mouth_w=0.18,
+        lines=0.8,
+        wear={"kind": "suit", "main": "#4a3a24", "shirt": "#f6f2e8", "jabot": "#fbf8f0"},
+    ),
+    euler=dict(
+        skin="#edb797",
+        hair=("#8a7460", "#a48c76", "#bca690"),
+        style="shaven",
+        line=1.16,
+        top=1.36,
+        width=0.66,
+        jaw=0.58,
+        chin=0.32,
+        brow="#7a6450",
+        brow_w=0.075,
+        eye="#5a7488",
+        eye_h=0.06,
+        nose=0.21,
+        tip=-0.32,
+        mouth="smile",
+        mouth_w=0.23,
+        lines=0.6,
+        blush=0.55,
+        hat="turban",
+        wear={"kind": "suit", "main": "#2c6ca8", "shirt": "#f2eee4"},
+    ),
+    hamilton=dict(
+        skin="#e4ab8c",
+        hair=("#a89e94", "#c6bdb2", "#ded6cc"),
+        style="bald",
+        line=1.36,
+        recede=-0.07,
+        top=1.36,
+        volume=1.0,
+        width=0.67,
+        jaw=0.6,
+        chin=0.34,
+        brow="#8c8074",
+        brow_w=0.1,
+        brow_tilt=0.03,
+        eye="#5c7484",
+        eye_h=0.058,
+        nose=0.21,
+        tip=-0.31,
+        mouth="closed",
+        mouth_w=0.23,
+        lines=0.9,
+        blush=0.5,
+        wear={"kind": "suit", "main": "#2a2c30", "shirt": "#f8f5ee", "jabot": "#fdfbf5"},
+    ),
+    gamow=dict(
+        skin="#ecba9a",
+        hair=("#8e7c62", "#ac987a", "#c8b496"),
+        style="side",
+        line=1.1,
+        recede=0.1,
+        top=1.46,
+        volume=0.5,
+        width=0.65,
+        jaw=0.57,
+        chin=0.32,
+        brow="#8a765c",
+        brow_w=0.075,
+        eye="#5a86a4",
+        eye_h=0.06,
+        glasses="round",
+        nose=0.21,
+        tip=-0.33,
+        mouth="smile",
+        mouth_w=0.26,
+        lines=0.7,
+        wear={"kind": "suit", "main": "#2e3a52", "shirt": "#f4f1ea", "tie": "#c04a34"},
+    ),
+    bogolyubov=dict(
+        skin="#e8b596",
+        hair=("#6e6862", "#8e8882", "#aea8a2"),
+        style="back",
+        line=1.14,
+        recede=0.1,
+        top=1.42,
+        volume=0.3,
+        width=0.69,
+        jaw=0.64,
+        chin=0.38,
+        brow="#5a524c",
+        brow_w=0.09,
+        eye="#4e5e66",
+        eye_h=0.056,
+        glasses="horn",
+        nose=0.21,
+        tip=-0.29,
+        mouth="closed",
+        mouth_w=0.24,
+        lines=0.8,
+        wear={"kind": "suit", "main": "#33353c", "shirt": "#f6f4ee", "tie": "#22242a"},
+    ),
+    ostrogradsky=dict(
+        skin="#e9b08f",
+        hair=("#4a3a2c", "#64503e", "#7e6852"),
+        style="side",
+        line=1.18,
+        recede=0.12,
+        top=1.42,
+        volume=0.35,
+        width=0.74,
+        jaw=0.73,
+        chin=0.46,
+        brow="#4a3a2c",
+        brow_w=0.085,
+        brow_tilt=0.02,
+        eye="#54687a",
+        eye_h=0.056,
+        nose=0.2,
+        tip=-0.3,
+        mouth="closed",
+        mouth_w=0.21,
+        lines=0.7,
+        blush=0.5,
+        wear={"kind": "suit", "main": "#4c3320", "shirt": "#1f1f24", "bow": "#1f1f24"},
+    ),
+    noether=dict(
+        skin="#efc0a2",
+        hair=("#33261e", "#4a382c", "#604a3a"),
+        style="back",
+        line=1.04,
+        recede=0.02,
+        top=1.42,
+        volume=0.35,
+        bun=True,
+        width=0.62,
+        jaw=0.53,
+        chin=0.29,
+        brow="#33261e",
+        brow_w=0.07,
+        eye="#3c2c22",
+        eye_h=0.072,
+        nose=0.17,
+        tip=-0.29,
+        mouth="smile",
+        mouth_w=0.2,
+        lines=0.1,
+        blush=0.6,
+        wear={"kind": "suit", "main": "#f3efe6", "shirt": "#fdfbf6", "bow": "#24222a"},
+    ),
+    feynman=dict(
+        skin="#e2a883",
+        hair=("#2c211a", "#46362a", "#5e4a3a"),
+        style="wavy",
+        line=1.04,
+        recede=0.1,
+        top=1.6,
+        volume=0.7,
+        width=0.62,
+        jaw=0.54,
+        chin=0.31,
+        brow="#2c211a",
+        brow_w=0.095,
+        brow_tilt=-0.03,
+        eye="#4c5c50",
+        eye_h=0.06,
+        nose=0.19,
+        tip=-0.32,
+        mouth="grin",
+        mouth_w=0.31,
+        lines=0.8,
+        wear={"kind": "suit", "main": "#4c4e58", "shirt": "#faf8f2", "tie": "#8a2c34"},
+    ),
+    dirac=dict(
+        skin="#edbd9d",
+        hair=("#241c18", "#3a2e26", "#504036"),
+        style="wavy",
+        line=1.18,
+        recede=0.16,
+        top=1.54,
+        volume=0.6,
+        width=0.61,
+        jaw=0.5,
+        chin=0.26,
+        brow="#241c18",
+        brow_w=0.075,
+        brow_tilt=0.01,
+        eye="#4c3c30",
+        eye_h=0.072,
+        nose=0.19,
+        tip=-0.32,
+        mouth="closed",
+        mouth_w=0.19,
+        stache=("#241c18", "#3a2e26", "#241c18"),
+        stache_size=0.35,
+        lines=0.4,
+        wear={"kind": "suit", "main": "#2e2c30", "shirt": "#f6f3ec", "tie": "#3c3436"},
+    ),
 )
 
 
@@ -506,6 +1200,8 @@ def _clothes(h, w, skin):
 
 
 def _hair_back(h, s, hair):
+    if s["style"] == "shaven":
+        return
     if s["style"] in ("bald", "fringe"):
         for sd in (-1, 1):  # only the sides and the back of the head
             v = 0.10 + 0.14 * s["volume"]
@@ -545,6 +1241,8 @@ def _hair_back(h, s, hair):
 
 
 def _hair_front(h, s, hair, q):
+    if s["style"] == "shaven":
+        return
     w, line, top, style = s["width"], s["line"], s["top"], s["style"]
     sides = np.linspace(0.18, 0.95, 9)
     v = 0.05 + 0.15 * s["volume"]
@@ -599,8 +1297,104 @@ def _hair_front(h, s, hair, q):
             h.stroke(pts, wd * (0.8 if style == "short" else 1), c)
 
 
+def _mane(h, s, hair, t, front):
+    """Hair beyond the head: "wild" flies outwards, "long" and "curls" fall to the
+    shoulders, "collar" only to the collar."""
+    q, w, kind = np.random.default_rng(11), s["width"], s["mane"]
+    if kind == "wild":
+        for k, a in enumerate(np.linspace(-0.12 * np.pi, 1.12 * np.pi, 46)):
+            if front:
+                break
+            x, y = np.cos(a), 0.62 + 0.80 * np.sin(a)
+            n = q.uniform(0.24, 0.50) * (1.15 - 0.45 * np.sin(a) ** 4)
+            sway, curl = 0.04 * np.sin(2.4 * t + k), 0.10 * (-1) ** k
+            h.stroke(
+                [
+                    (0.62 * x, y - 0.10),
+                    (x * (0.70 + 0.5 * n), y + 0.06 + 0.45 * n * np.sin(a) + curl * 0.5),
+                    (x * (0.72 + n) + sway, y + 0.10 + 0.8 * n * np.sin(a) + curl + sway),
+                ],
+                0.12,
+                hair[k % 3],
+                taper=0.5,
+            )
+        return
+    columns = range(2) if front else range(6)
+    for sd in (-1, 1):
+        for k in columns:
+            x0 = 0.30 + 0.09 * k if not front else w - 0.02 + 0.09 * k
+            y0 = s["top"] - 0.10 - 0.05 * k if not front else 0.72 - 0.10 * k
+            x1 = w + 0.02 + 0.07 * k
+            end = (-0.92 if kind != "collar" else -0.12) - 0.07 * ((k * 2) % 5)
+            ys = np.linspace(min(y0 - 0.25, 0.75), end, 9)
+            wave = (0.075 if kind == "curls" else 0.035) * np.sin(
+                (13 if kind == "curls" else 6) * ys + 1.7 * k + 0.4 * np.sin(1.8 * t + k)
+            )
+            spread = 0.10 * np.clip(-ys, 0, 1)
+            top = (
+                [(sd * x0, y0), (sd * (x0 + 0.72 * (x1 - x0)), y0 - 0.16)]
+                if not front
+                else [(sd * x0, y0)]
+            )
+            pts = top + [(sd * (x1 + a + b), y) for a, b, y in zip(wave, spread, ys)]
+            h.stroke(pts, 0.19 if not front else 0.12, hair[(k + (sd > 0)) % 3], dry=0.1)
+            if kind == "curls":  # ringlets
+                for y, a in zip(ys[2::2], wave[2::2]):
+                    h.stroke(
+                        [
+                            (sd * (x1 + a - 0.07), y + 0.05),
+                            (sd * (x1 + a + 0.07), y + 0.07),
+                            (sd * (x1 + a + 0.09), y - 0.05),
+                        ],
+                        0.05,
+                        hair[2],
+                    )
+
+
+def _stache(h, s, t):
+    """A bushy moustache in the person's own colours."""
+    size = s["stache_size"]
+    for sd in (-1, 1):
+        for k in range(7 if size > 0.6 else 4):
+            u = k / 6
+            h.stroke(
+                [
+                    (sd * (0.02 + 0.03 * k), -0.385 - 0.01 * k),
+                    (sd * (0.12 + 0.18 * u), -0.44 - 0.04 * size * u),
+                    (
+                        sd * (0.13 + 0.24 * u * max(1, 0.62 * size)),
+                        -0.45 - min(size, 1.9) * (0.13 - 0.03 * u) + 0.01 * np.sin(3 * t + k),
+                    ),
+                ],
+                0.085 * (0.5 + 0.5 * min(size, 1.8)),
+                col(s["stache"][k % 3]),
+                dry=0.1,
+            )
+
+
+def _jabot(h, c):
+    """A lace cravat of the seventeenth century."""
+    for y, x in ((-1.16, 0.20), (-1.36, 0.27), (-1.58, 0.33)):
+        h.fill(
+            [
+                (-0.10, y + 0.1),
+                (0.10, y + 0.1),
+                (x, y - 0.22),
+                (0, y - 0.28),
+                (-x, y - 0.22),
+                (-0.10, y + 0.1),
+            ],
+            c,
+            0.12,
+            0.8,
+        )
+        for u in (-0.5, 0, 0.5):
+            h.stroke([(u * 0.2, y + 0.04), (u * x * 1.5, y - 0.18)], 0.025, c * 0.62)
+
+
 def _beard(h, s, q, t):
-    pale = [col("#f2efe8"), col("#d5d0c8"), col("#b1aaa2"), col("#e6e2da")]
+    pale = ("#f2efe8", "#d5d0c8", "#b1aaa2", "#e6e2da")  # or the person's own colours
+    pale = [col(c) for c in (pale if s["beard"] == "full" else s["beard"])]
     j, ch = s["jaw"], s["chin"]
     h.fill(
         [
@@ -641,7 +1435,8 @@ def _beard(h, s, q, t):
             )
 
 
-def _moustache(h):
+def _moustache(h, beard):
+    tones = ("#f2efe8", "#cfc9c0", "#e6e2da") if beard == "full" else beard
     for sd in (-1, 1):
         for k in range(5):
             h.stroke(
@@ -651,7 +1446,7 @@ def _moustache(h):
                     (sd * (0.27 + 0.02 * k), -0.54 - 0.03 * k),
                 ],
                 0.05,
-                col(("#f2efe8", "#cfc9c0", "#e6e2da")[k % 3]),
+                col(tones[k % 3]),
             )
 
 
@@ -804,8 +1599,8 @@ def _eyes(h, s, look, shade):
 
 
 def _glasses(h, kind):
-    wire = max(2.4, h.r * 0.020)
-    k = 5 if kind == "square" else 2
+    wire = max(2.4, h.r * 0.020) * (1.35 if kind == "horn" else 1)
+    k = 5 if kind in ("square", "horn") else 2
     for sd in (-1, 1):
         a = np.linspace(0, 6.6, 30)
         x = np.sign(np.cos(a)) * np.abs(np.cos(a)) ** (2 / k)
@@ -864,6 +1659,52 @@ def _cowboy_hat(h):
     )
 
 
+def _turban(h, t):
+    """The silk scarf of Euler's best-known portrait."""
+    silk = [col(c) for c in ("#d8d4cc", "#c2beb8", "#ece8e0", "#aeaaa6")]
+    tail = 0.05 * np.sin(2.3 * t)
+    h.fill(
+        [
+            (0.52, 1.0),
+            (0.98, 0.95),
+            (1.06 + tail, 0.25),
+            (0.80 + tail, 0.18),
+            (0.62, 0.7),
+            (0.52, 1.0),
+        ],
+        silk[1],
+        0.14,
+    )
+    h.fill(
+        [
+            (-0.76, 0.62),
+            (-0.86, 1.05),
+            (-0.55, 1.52),
+            (0.05, 1.70),
+            (0.70, 1.55),
+            (0.96, 1.12),
+            (0.76, 0.66),
+            (0, 0.92),
+            (-0.76, 0.62),
+        ],
+        silk[0],
+        0.2,
+    )
+    for k in range(6):
+        u = k / 5
+        h.stroke(
+            [
+                (-0.74 + 0.1 * u, 0.74 + 0.5 * u),
+                (0.05, 1.00 + 0.55 * u),
+                (0.80 - 0.05 * u, 0.80 + 0.5 * u),
+            ],
+            0.085,
+            silk[(k + 2) % 4],
+            dry=0.1,
+        )
+    h.stroke([(0.35, 1.0), (0.62, 1.3), (0.60, 1.55)], 0.03, silk[3] * 0.7)
+
+
 def party_hat(p, c, r, rot, t, base=1.30):
     """A striped birthday cone with a pompom, worn slightly askew."""
     h = _Head(p, c, r, rot)
@@ -891,10 +1732,24 @@ def _generic(p, c, r, rot, gap, look, t, name, body):
     shade, warm = _tint(skin, 0.76), np.clip(skin * 0.6 + RED * 0.35, 0, 1)
     w, j, ch, line, rec = s["width"], s["jaw"], s["chin"], s["line"], s["recede"]
     drop = (
-        0.30 if s["style"] in ("bald", "fringe") else 0.10
+        0.30 if s["style"] in ("bald", "fringe", "shaven") else 0.10
     )  # a bare skull is rounder than a hairline
     if body:
         _clothes(h, s["wear"], skin)
+        if "jabot" in s["wear"]:
+            _jabot(h, col(s["wear"]["jabot"]))
+    if s["mane"]:
+        _mane(h, s, hair, t, front=False)
+    if s.get("bun"):
+        h.fill(
+            [(-0.27, 1.40), (-0.24, 1.70), (0, 1.80), (0.24, 1.70), (0.27, 1.40), (-0.27, 1.40)],
+            hair[1],
+            0.14,
+        )
+        for k in (-1, 0, 1):
+            h.stroke(
+                [(-0.2, 1.5 + 0.09 * k), (0, 1.56 + 0.09 * k), (0.2, 1.5 + 0.09 * k)], 0.04, hair[2]
+            )
     _hair_back(h, s, hair)
     for sd in (-1, 1):
         h.fill(
@@ -970,6 +1825,8 @@ def _generic(p, c, r, rot, gap, look, t, name, body):
     if s["beard"]:
         _beard(h, s, q, t)
     _hair_front(h, s, hair, q)
+    if s["mane"]:
+        _mane(h, s, hair, t, front=True)
     k = s["lines"]
     if k > 0.25:
         for y, x in ((0.58, 0.24), (0.72, 0.30), (0.86, 0.26))[: 1 + int(2.4 * k)]:
@@ -988,7 +1845,13 @@ def _generic(p, c, r, rot, gap, look, t, name, body):
     _nose(h, s, skin, shade)
     _mouth(h, s, gap)
     if s["beard"]:
-        _moustache(h)
+        _moustache(h, s["beard"])
+    if s["stache"]:
+        _stache(h, s, t)
+    if s.get("goatee"):
+        for k in range(5):
+            x = 0.05 * (k - 2)
+            h.stroke([(x, -0.80), (0.9 * x, -0.95), (0.5 * x, -1.14)], 0.06, col(s["goatee"]))
     for sd in (-1, 1):
         tilt = s["brow_tilt"]
         h.stroke(
@@ -1006,6 +1869,8 @@ def _generic(p, c, r, rot, gap, look, t, name, body):
         _glasses(h, s["glasses"])
     if s.get("hat") == "cowboy":
         _cowboy_hat(h)
+    if s.get("hat") == "turban":
+        _turban(h, t)
 
 
 def _witten(p, c, r, rot, gap, look, t, body=True):

@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import subprocess
 
+from functools import lru_cache
+
 import numpy as np
 from scipy.interpolate import CubicSpline
 
@@ -62,6 +64,7 @@ from painting import (
 )
 from pendulum_system import _find_ffmpeg, _link_positions
 from portraits import LOOKS, party_hat, portrait
+from styles import STYLES
 
 FLESH = col("#e9a56b")
 BOIL = 5  # frames between two repaintings of the same brushwork
@@ -885,6 +888,370 @@ def sunflower(rng):
     return s
 
 
+def clocks(rng):
+    """Huygens' pendulum clocks, feeling each other through an elastic beam."""
+    s, k = Scene(g=6.0, d=0.012, half=5.4), rng.uniform(0.85, 1.25)
+    c = s.node((0, -0.4), 0.4, 2.0)
+    s.drive[c] = ((0.35, 0.3), (rng.uniform(0.42, 0.5), rng.uniform(0.65, 0.8)), (0, 0))
+    X = np.linspace(-4.4, 4.4, 12)
+    top, low = [s.node((x, 3.9), 0.1, 0.15) for x in X], [s.node((x, 3.2), 0.1, 0.15) for x in X]
+    for i in range(12):
+        s.edge(top[i], low[i], 260 * k, "rung")
+        s.vel[top[i]] = s.vel[low[i]] = (0, 1.4 * np.sin(1.1 * X[i] + rng.uniform(0, 0.3)))
+        if i:
+            for a, b, q in ((top, top, 420), (low, low, 420), (top, low, 160), (low, top, 160)):
+                s.edge(a[i - 1], b[i], q * k, "hide")
+    s.beam = (top, low)
+    for j, i in enumerate((1, 10)):
+        a = s.node((X[i], 5.1), 0.15)
+        s.drive[a] = ((0.35, 0.15), (rng.uniform(0.5, 0.6), rng.uniform(0.8, 1.0)), (j, 0))
+        s.edge(a, top[i - 1], 110, "string")
+        s.edge(a, top[i + 1], 110, "string")
+    s.cases = []
+    for i, j in ((1, 2), (9, 10)):
+        x = (X[i] + X[j]) / 2
+        up = s.node((x, 1.6), 0.3, 0.7)
+        down = s.node((0.94 * x, -1.7), 0.3, 0.5)
+        s.edge(low[i], up, 70 * k, "string")
+        s.edge(low[j], up, 70 * k, "string")
+        s.edge(up, down, 40 * k, "string")
+        s.edge(up, c, 9, "string")
+        s.edge(down, c, 9, "string")
+        for n, l in ((up, 0.85), (down, 0.8)):
+            s.vel[n] = rng.uniform(-1.5, 1.5, 2)
+            s.pendulum(n, l, rng.uniform(0.5, 1.1) * rng.choice((-1, 1)), (0.12, 0.26))
+            s.cases.append(n)
+    return s
+
+
+def coils(rng):
+    """Hooke's law: weights bouncing on long springs of different stiffness."""
+    s, k = Scene(g=6.0, d=0.012, half=5.6), rng.uniform(0.85, 1.25)
+    s.slack = {"coil": 0.8}  # already stretched by the weights
+    c = s.node((0, -0.9), 0.4, 2.0)
+    s.drive[c] = ((0.35, 0.35), (rng.uniform(0.42, 0.5), rng.uniform(0.65, 0.8)), (0, 0))
+    s.weights = []
+    for j, (x, y) in enumerate(
+        ((-4.3, -2.1), (-2.7, 0.0), (-1.0, 1.9), (1.0, 1.7), (2.7, 0.2), (4.3, -1.9))
+    ):
+        a = s.node((x, 4.8), 0.15)
+        s.drive[a] = ((0.15, 0.3), (0.5, rng.uniform(0.7, 1.1)), (j, 0.7 * j))
+        n, kick = 5, rng.uniform(1.8, 3.4) * rng.choice((-1, 1))
+        for i in range(1, n + 1):
+            u = i / n
+            b = s.node((x, 4.8 + (y - 4.8) * u), 0.1, 0.05 if i < n else 0.35 + 0.1 * (j % 3))
+            s.edge(a, b, (150 + 45 * (j % 3)) * k, "coil")
+            s.vel[b] = (0.5 * kick * np.sin(np.pi * u), kick * u)
+            a = b
+        s.weights.append(a)
+        s.bob(a, rng, 0.45)
+    for a, b in zip(s.weights, s.weights[1:]):
+        s.edge(a, b, 7, "web")
+    for i in (1, 4):
+        s.edge(s.weights[i], c, 12, "string")
+    return s
+
+
+def apples(rng):
+    """An elastic apple tree; the apples dance on springs over the hero's head."""
+    s, k = Scene(g=8.0, d=0.02, half=5.6), rng.uniform(0.85, 1.25)
+    s.slack = {"string": 0.75}
+    c = s.node((0, -2.1), 0.4, 2.0)
+    s.drive[c] = ((0.3, 0.2), (rng.uniform(0.42, 0.5), rng.uniform(0.65, 0.8)), (0, 0))
+    s.crown_hub = h = s.node((0, 2.7), 0.4, 2.0)
+    s.drive[h] = ((0.45, 0.25), (rng.uniform(0.35, 0.45), rng.uniform(0.6, 0.75)), (1, 0))
+    n = 26
+    a = np.pi / 2 - 2 * np.pi * np.arange(n) / n
+    r = 1 + 0.08 * np.cos(6 * a)
+    s.crown = _skin(s, h, np.column_stack([4.1 * r * np.cos(a), 1.75 * r * np.sin(a)]), k, 2.2, rng)
+    s.apples = []
+    for i, drop in ((8, 1.1), (9, 2.3), (11, 1.0), (13, 1.0), (15, 0.9), (17, 2.5), (18, 1.2)):
+        p = s.pts[s.crown[i]]
+        q = s.node((p[0], p[1] - drop), 0.3, 0.3)
+        s.edge(s.crown[i], q, 26 * k, "string")
+        s.vel[q] = rng.uniform(-1.6, 1.6, 2)
+        s.apples.append(q)
+    for i in (0, 1, 5, 6):
+        s.bob(s.apples[i], rng, 0.45)
+    for i, j in ((0, 1), (5, 6)):
+        s.edge(s.apples[i], s.apples[j], 10, "web")
+    return s
+
+
+# --------------------------------------------------------------------------- #
+# Motion: philosophers with a style of their own (see styles.py)              #
+# --------------------------------------------------------------------------- #
+
+
+def _box(s, hub, w, h, k, m=0.12):
+    """A braced rectangle around a hub; its corners start at the bottom left."""
+    B = [s.node(s.pts[hub] + q, 0.1, m) for q in ((-w, -h), (w, -h), (w, h), (-w, h))]
+    for i, j in ((0, 1), (1, 2), (2, 3), (3, 0), (0, 2), (1, 3)):
+        s.edge(B[i], B[j], 210 * k, "hide")
+    for q in B:
+        s.edge(hub, q, 90 * k, "hide")
+    return B
+
+
+def television(rng):
+    """Television sets on springs, every one showing the same man."""
+    s, k = Scene(g=4.0, d=0.012, half=5.4), rng.uniform(0.85, 1.25)
+    c = s.node((0, 0), 0.4, 2.0)
+    s.drive[c] = ((0.4, 0.35), (rng.uniform(0.42, 0.5), rng.uniform(0.65, 0.8)), (0, 0))
+    s.sets = [(c, _box(s, c, 1.55, 1.3, 1.6 * k))]
+    for j, (x, y) in enumerate(((-3.4, 2.7), (3.4, 2.7), (3.3, -2.8), (-3.3, -2.8))):
+        hub = s.node((x, y), 0.3, 0.5)
+        B = _box(s, hub, 1.0, 0.85, k)
+        for q in B:
+            s.vel[q] = rng.uniform(-1.8, 1.8, 2)
+        if y > 0:
+            a = s.node((x, 5.1), 0.15)
+            s.drive[a] = ((0.35, 0.2), (0.55 + 0.1 * j, rng.uniform(0.8, 1.0)), (j, 0))
+            s.edge(a, B[2], 60, "string")
+            s.edge(a, B[3], 60, "string")
+        near = min(B, key=lambda q: np.hypot(*s.pts[q]))
+        s.edge(near, s.sets[0][1][[3, 2, 1, 0][j]], 34, "string")
+        s.sets.append((hub, B))
+    for i, j in ((1, 4), (2, 3)):
+        s.edge(s.sets[i][1][0], s.sets[j][1][3], 34, "string")
+        s.edge(s.sets[i][1][1], s.sets[j][1][2], 34, "string")
+    for i in (3, 4):
+        for q in s.sets[i][1][:2]:
+            s.bob(q, rng, 0.5)
+    return s
+
+
+def panopticon(rng):
+    """A ring of elastic cells around a watchtower."""
+    s, k, n = Scene(g=1.5, d=0.01, half=5.7), rng.uniform(0.85, 1.25), 9
+    c = s.node((0, 0), 0.4, 2.0)
+    s.drive[c] = ((0.25, 0.25), (rng.uniform(0.42, 0.5), rng.uniform(0.65, 0.8)), (0, 0))
+    spin, mode = rng.choice((-1, 1)) * rng.uniform(0.35, 0.6), int(rng.integers(2, 4))
+    s.cells = []
+    for i in range(n):
+        a = np.pi / 2 + 2 * np.pi * i / n
+        q = s.node(3.75 * _unit(a), 0.3, 0.35)
+        s.vel[q] = 3.75 * spin * _unit(a + np.pi / 2) + 2.4 * np.cos(mode * a) * _unit(a)
+        s.cells.append(q)
+        s.edge(q, c, 13 * k, "spoke")
+    for i in range(n):
+        s.edge(s.cells[i], s.cells[(i + 1) % n], 75 * k, "wall")
+        s.edge(s.cells[i], s.cells[(i + 2) % n], 14 * k, "hide")
+    for q in s.cells[::2]:
+        s.bob(q, rng, 0.5)
+    return s
+
+
+def collage(rng):
+    """Anything goes: random things joined by random springs."""
+    s = Scene(g=4.0, d=0.015, half=5.4)
+    c = s.node((0, 0), 0.4, 2.0)
+    s.drive[c] = ((0.5, 0.4), (rng.uniform(0.42, 0.5), rng.uniform(0.65, 0.8)), (0, 0))
+    s.bits = []
+    while len(s.bits) < 12:
+        p = rng.uniform(-4.3, 4.3, 2)
+        if all(np.hypot(*(p - s.pts[q])) > (2.3 if q == c else 1.5) for q in [c, *s.bits]):
+            s.bits.append(s.node(p, 0.3, rng.uniform(0.15, 0.5)))
+            s.vel[s.bits[-1]] = rng.uniform(-2.5, 2.5, 2)
+    joined = set()
+    for q in s.bits:
+        for o in sorted([c, *s.bits], key=lambda o: np.hypot(*(s.pts[q] - s.pts[o])))[1:4]:
+            if (o, q) not in joined:
+                joined.add((q, o))
+                s.edge(q, o, rng.uniform(15, 90), "string")
+        s.edge(q, s.node(1.02 * s.pts[q], 0.1), 7, "hide")  # so that nothing leaves the page
+        s.drive[len(s.pts) - 1] = ((0.3, 0.3), (0.5, 0.7), tuple(rng.uniform(0, 6, 2)))
+    for q in s.bits[:5]:
+        s.bob(q, rng, 0.5)
+    return s
+
+
+_DUCKRABBIT = [
+    *((0.2, 1.5), (1.1, 1.45), (1.9, 0.95), (2.3, 0.2), (2.1, -0.4), (1.8, -1.0), (1.4, -1.7)),
+    *((1.3, -2.6), (0.4, -2.8), (-0.5, -2.6), (-0.5, -1.7), (-0.9, -1.0), (-1.7, -0.75)),
+    *((-2.7, -0.75), (-3.5, -0.5), (-2.7, -0.05), (-1.7, 0.1), (-2.6, 0.4), (-3.5, 0.95)),
+    *((-2.8, 1.3), (-1.7, 1.2), (-0.7, 1.3)),
+]
+
+
+def duckrabbit(rng):
+    """An elastic duck that is also a rabbit."""
+    s, k = Scene(g=4.0, d=0.015, half=5.4), rng.uniform(0.85, 1.25)
+    c = s.node((2.7, -3.0), 0.4, 2.0)
+    s.drive[c] = ((0.3, 0.2), (rng.uniform(0.42, 0.5), rng.uniform(0.65, 0.8)), (0, 0))
+    s.hub = s.node((-0.4, 1.0), 0.4, 2.0)
+    s.drive[s.hub] = ((0.45, 0.35), (rng.uniform(0.35, 0.45), rng.uniform(0.6, 0.75)), (1, 0))
+    s.skin = L = _skin(s, s.hub, np.array(_DUCKRABBIT), 1.3 * k, 1.8, rng)
+    for j, (i, x) in enumerate(((21, -1.6), (2, 1.8))):
+        a = s.node((x, 5.0), 0.15)
+        s.drive[a] = ((0.3, 0.15), (0.55 + 0.1 * j, 0.9), (j, 0))
+        s.edge(a, L[i], 45, "string")
+    s.edge(L[6], c, 26, "string")
+    for i in (14, 18, 9, 4):
+        s.bob(L[i], rng, 0.55)
+    return s
+
+
+def ladder(rng):
+    """The ladder of the Tractatus: climbed, and then thrown away."""
+    s, k = Scene(g=5.0, d=0.012, half=5.4), rng.uniform(0.85, 1.25)
+    c = s.node((0, 3.1), 0.4, 2.0)
+    s.drive[c] = ((0.7, 0.2), (rng.uniform(0.3, 0.38), rng.uniform(0.65, 0.8)), (0, 0))
+    s.rails, kick = ([], []), rng.uniform(1.5, 3.0) * rng.choice((-1, 1))
+    for i in range(8):
+        for side, rail in zip((-1, 1), s.rails):
+            rail.append(s.node((side * (0.8 + 0.03 * i), 1.6 - 0.85 * i), 0.1, 0.14))
+            s.vel[rail[-1]] = (kick * i / 7 * np.cos(0.5 * i), 0)
+        for rail in s.rails:
+            if i:
+                s.edge(rail[-2], rail[-1], 380 * k, "rail")
+        s.edge(s.rails[0][-1], s.rails[1][-1], 260 * k, "rung")
+        if i:
+            s.edge(s.rails[0][-2], s.rails[1][-1], 90 * k, "hide")
+            s.edge(s.rails[1][-2], s.rails[0][-1], 90 * k, "hide")
+    for rail in s.rails:
+        s.edge(c, rail[0], 150, "string")
+    for rail, i in ((0, 2), (1, 3), (0, 5), (1, 7)):
+        s.bob(s.rails[rail][i], rng, 0.7)
+    return s
+
+
+# --------------------------------------------------------------------------- #
+# Motion: New Year, April Fools' Day, Vyshyvanka Day, St Nicholas             #
+# --------------------------------------------------------------------------- #
+
+
+def new_year(rng):
+    """A clock a few seconds before midnight, and two glasses."""
+    glass = [(-0.85, 1.5), (0, 1.45), (0.85, 1.5), (0.8, 0.6), (0.4, -0.2), (0.3, -0.9)]
+    glass += [(0.75, -1.35), (0, -1.4), (-0.75, -1.35), (-0.3, -0.9), (-0.4, -0.2), (-0.8, 0.6)]
+    places = ((-4.1, -1.9), (4.1, -1.9))
+    return _family(rng, _oval(24, 2.5, 2.5), np.array(glass), places, half=6.0)
+
+
+def april_fish(rng):
+    """The April fish with two smaller ones hooked to it."""
+    t = np.pi / 2 - 2 * np.pi * np.arange(24) / 24
+    big = np.column_stack([3.0 * np.cos(t), 1.75 * np.sin(t)])
+    for i, q in ((17, (-3.6, -1.3)), (18, (-2.7, 0)), (19, (-3.6, 1.3))):
+        big[i] = q  # the tail
+    side = _oval(12, 1.15, 0.7)
+    side[8], side[9], side[10] = (-1.4, -0.55), (-1.0, 0), (-1.4, 0.55)
+    return _family(rng, big, side, ((-3.4, -2.3), (3.4, -2.2)), half=6.0, y=0.9)
+
+
+def vyshyvanka(rng):
+    """An embroidered shirt blowing on a clothes line, with a head on top."""
+    s, k = Scene(g=4.0, d=0.02, half=5.6), rng.uniform(0.85, 1.25)
+    c = s.node((0, 3.05), 0.4, 2.0)
+    s.drive[c] = ((0.35, 0.2), (rng.uniform(0.42, 0.5), rng.uniform(0.65, 0.8)), (0, 0))
+    s.net, phase = {}, rng.uniform(0, 6.28)
+    for i in range(-5, 6):
+        for j in range(8 if abs(i) <= 2 else 3):
+            drop = 0.62 * max(0, abs(i) - 2)
+            x, y = 0.88 * i, 2.2 - 0.82 * j - drop
+            q = s.net[i, j] = s.node((x, y), 0.1, 0.09)
+            s.vel[q] = (1.6 * np.sin(0.8 * y + phase), 1.0 * np.sin(1.2 * x + phase))
+    for (i, j), q in s.net.items():
+        for di, dj, kap in ((1, 0, 170), (0, 1, 170), (1, 1, 60), (-1, 1, 60)):
+            if (i + di, j + dj) in s.net:
+                s.edge(q, s.net[i + di, j + dj], kap * k, "cloth" if di * dj == 0 else "hide")
+    for i in (-1, 1):
+        s.edge(c, s.net[i, 0], 60, "hide")
+    for n, i in enumerate((-4, -2, 2, 4)):
+        a = s.node((0.88 * i, 4.9 - 0.12 * abs(i)), 0.15)
+        s.drive[a] = ((0.25, 0.2), (0.5, rng.uniform(0.7, 0.9)), (0.4 * n, 0.5 * n))
+        s.edge(a, s.net[i, 0], 55, "string")
+    s.line = [e[0] for e in s.edges[-4:]]
+    for q in ((-5, 2), (5, 2), (-2, 7), (0, 7), (2, 7)):
+        s.bob(s.net[q], rng, 0.5)
+    return s
+
+
+def mykolai(rng):
+    """Saint Nicholas in an elastic robe between two presents."""
+    u = np.linspace(-1, 1, 4)[:-1]
+    square = (
+        [(x, 1) for x in u] + [(1, -x) for x in u] + [(-x, -1) for x in u] + [(-1, x) for x in u]
+    )
+    robe = _oval(24, 2.3, 2.5, 0.22)
+    return _family(
+        rng, robe, 0.85 * np.array(square), ((-4.1, -0.6), (4.1, -0.6)), half=5.9, y=-0.6
+    )
+
+
+def pantheon(rng):
+    """Léon Foucault's pendulum under an elastic dome."""
+    s, k = Scene(g=7.0, d=0.004, half=5.6), rng.uniform(0.85, 1.25)
+    c = s.node((0, -2.6), 0.4, 2.0)
+    s.drive[c] = ((0.25, 0.2), (rng.uniform(0.42, 0.5), rng.uniform(0.65, 0.8)), (0, 0))
+    n = 13
+    s.arch = [
+        s.node((4.9 * np.cos(a), 2.0 + 2.8 * np.sin(a)), 0.12, 0.25)
+        for a in np.linspace(np.pi, 0, n)
+    ]
+    for i in range(0, n, 2):  # ribs that hold the shape; the arcs between them bounce
+        s.drive[s.arch[i]] = ((0.1, 0.14), (0.35, 0.5), (0.4 * i, 0.5 * i))
+    for i in range(n - 1):
+        s.edge(s.arch[i], s.arch[i + 1], 260 * k, "arch")
+        if i < n - 2:
+            s.edge(s.arch[i], s.arch[i + 2], 160 * k, "hide")
+        s.vel[s.arch[i]] = rng.uniform(-1.3, 1.3, 2)
+    a, m = s.arch[n // 2], 5
+    speed = rng.uniform(3.0, 3.5) * rng.choice((-1, 1))
+    for i in range(1, m + 1):  # the cable, with the brass globe at its end
+        b = s.node((0, 4.8 - 3.9 * i / m), 0.1, 0.06 if i < m else 3.0)
+        s.edge(a, b, 420 * k, "cable")
+        s.vel[b] = (speed * i / m, 0)
+        a = b
+    s.globe = a
+    s.lamps = []
+    for i in (1, 3, n - 4, n - 2):
+        x, y = s.pts[s.arch[i]]
+        b = s.node((x, y - (1.7 if i in (1, n - 2) else 0.9)), 0.2, 0.35)
+        s.edge(s.arch[i], b, 40, "string")
+        s.vel[b] = rng.uniform(-1.5, 1.5, 2)
+        s.bob(b, rng, 0.42)
+        s.lamps.append(b)
+    return s
+
+
+def butterfly(rng):
+    """The butterfly of the butterfly effect, flapping four elastic wings."""
+    s, k = Scene(g=2.5, d=0.015, half=5.8), rng.uniform(0.85, 1.25)
+    c = s.node((0, 0.3), 0.4, 2.0)
+    s.drive[c] = ((0.4, 0.35), (rng.uniform(0.4, 0.5), rng.uniform(0.8, 1.0)), (0, 0))
+    s.wings, flap = [], rng.uniform(0.5, 0.62)
+    for x, y, a, b, tilt in ((3.0, 1.9, 2.15, 1.5, 0.55), (2.3, -1.9, 1.6, 1.25, -0.6)):
+        for sd in (-1, 1):
+            hub = s.node((sd * x, y), 0.3, 1.0)
+            s.drive[hub] = ((sd * 0.35, 0.45), (flap, flap), (0, 0.6 if y > 0 else -0.6))
+            w = np.pi / 2 - 2 * np.pi * np.arange(16) / 16
+            r = 1 + 0.09 * np.cos(3 * w)
+            u, v = a * r * np.cos(w), b * r * np.sin(w)
+            P = np.column_stack(
+                [u * np.cos(tilt) - v * np.sin(tilt), u * np.sin(tilt) + v * np.cos(tilt)]
+            )
+            P[:, 0] *= sd
+            L = _skin(s, hub, P, 1.5 * k, 2.0, rng)
+            for i, q in enumerate(L):  # stiffer spokes and veins, or the wings crumple
+                s.edge(hub, q, 120 * k, "hide")
+                s.edge(q, L[(i + 5) % 16], 70 * k, "hide")
+            for q in sorted(L, key=lambda q: np.hypot(*(s.pts[q] - s.pts[c])))[:2]:
+                s.edge(c, q, 45, "string")
+            s.bob(
+                (
+                    max(L, key=lambda q: abs(s.pts[q][0]))
+                    if y > 0
+                    else min(L, key=lambda q: s.pts[q][1])
+                ),
+                rng,
+                0.5,
+            )
+            s.wings.append((hub, L))
+    return s
+
+
 BIRTHDAY_SCENES = {
     "strings": strings,
     "knot": knot,
@@ -896,6 +1263,9 @@ BIRTHDAY_SCENES = {
     "rose": rose,
     "balloon": balloon,
     "stave": stave,
+    "clocks": clocks,
+    "coils": coils,
+    "apples": apples,
 }
 HOLIDAY_SCENES = {
     "tree": tree,
@@ -903,6 +1273,15 @@ HOLIDAY_SCENES = {
     "sleigh": sleigh,
     "dance": dance,
     "puppet": puppet,
+}
+SIGNATURE_SCENES = {  # drawn for one person only, see occasions.SIGNATURE
+    "pantheon": pantheon,
+    "butterfly": butterfly,
+    "television": television,
+    "panopticon": panopticon,
+    "collage": collage,
+    "duckrabbit": duckrabbit,
+    "ladder": ladder,
 }
 FESTIVAL_SCENES = {  # one scene per festival in occasions.FESTIVALS
     "valentine": valentine,
@@ -913,8 +1292,12 @@ FESTIVAL_SCENES = {  # one scene per festival in occasions.FESTIVALS
     "kupala": kupala,
     "sunflower": sunflower,
     "pumpkin": pumpkin,
+    "new_year": new_year,
+    "april_fish": april_fish,
+    "vyshyvanka": vyshyvanka,
+    "mykolai": mykolai,
 }
-PAINTED_SCENES = {**BIRTHDAY_SCENES, **HOLIDAY_SCENES, **FESTIVAL_SCENES}
+PAINTED_SCENES = {**BIRTHDAY_SCENES, **SIGNATURE_SCENES, **HOLIDAY_SCENES, **FESTIVAL_SCENES}
 
 # Four formulas per person; the first is the long one.
 FORMULAS = dict(
@@ -967,6 +1350,110 @@ FORMULAS = dict(
         r"$\langle\bar\psi\psi\rangle\neq 0$",
         r"$SU(3)$",
     ),
+    einstein=(
+        r"$G_{\mu\nu}=8\pi G\,T_{\mu\nu}$",
+        r"$E=mc^2$",
+        r"$ds^2=g_{\mu\nu}dx^\mu dx^\nu$",
+        r"$E=h\nu$",
+    ),
+    newton=(r"$F=G\,m_1m_2/r^2$", r"$F=ma$", r"$(1+x)^{1/2}$", r"$\dot{x},\ \ddot{x}$"),
+    hooke=(r"ceiiinosssttuv", r"$F=-kx$", r"$E=kx^2/2$", r"$\omega^2=k/m$"),
+    huygens=(
+        r"$T=2\pi\sqrt{\ell/g}$",
+        r"$F=mv^2/r$",
+        r"$x=\theta-\sin\theta$",
+        r"$y=1-\cos\theta$",
+    ),
+    foucault=(r"$P\leftrightarrow S$", r"$1\to\infty$", r"$\forall x\ \exists\,\odot$", r"$1975$"),
+    baudrillard=(
+        r"$x\to\hat{x}\to\hat{\hat{x}}$",
+        r"$\nexists\,x$",
+        r"$1=1=1$",
+        r"$\hat{x}\neq x$",
+    ),
+    popper=(
+        r"$p\to q,\ \neg q\ \vdash\ \neg p$",
+        r"$\exists x\,\neg P(x)$",
+        r"$P(h)=0$",
+        r"$P_1\to P_2$",
+    ),
+    kuhn=(r"$P_1\neq P_2$", r"$P_1\to\,!\to P_2$", r"$m\neq m$", r"$1962$"),
+    lakatos=(r"$V-E+F=2$", r"$T_1,\,T_2,\,T_3\ldots$", r"$V-E+F=0$", r"$P\wedge R$"),
+    feyerabend=(r"$2+2=5$", r"$\forall\,!$", r"$\neg\,M$", r"$1=\sqrt{?}$"),
+    rorty=(r"$T(p)\ ?$", r"$A\leftrightarrow B$", r"$x\approx y$", r"$\ldots$"),
+    deleuze=(r"$n-1$", r"$dy/dx$", r"$1000$", r"$\Delta\neq$"),
+    derrida=(r"$a\neq a$", r"$/\!\!\!\!A$", r"$x\ldots$", r"$(\ )$"),
+    nietzsche=(r"$x(t+T)=x(t)$", r"$T\to\infty$", r"$\exists!\,t$", r"$+/-$"),
+    wittgenstein=(r"$[\bar{p},\bar{\xi},N(\bar{\xi})]$", r"$p\vee\neg p$", r"$aRb$", r"$\vdash p$"),
+    galileo=(r"$s=gt^2/2$", r"$T\propto\sqrt{\ell}$", r"$x'=x-vt$", r"$1:3:5:7$"),
+    leon_foucault=(
+        r"$\Omega=\omega\,\sin\varphi$",
+        r"$T=2\pi\sqrt{\ell/g}$",
+        r"$\ell=67\,m$",
+        r"$11^\circ/h$",
+    ),
+    poincare=(r"$\oint p\,dq$", r"$\pi_1(S^3)=0$", r"$d^2=0$", r"$x_{n+1}=P(x_n)$"),
+    lyapunov=(
+        r"$|\delta(t)|\sim e^{\lambda t}$",
+        r"$\dot{V}\leq 0$",
+        r"$\lambda>0$",
+        r"$A^TP+PA=-Q$",
+    ),
+    lorenz=(
+        r"$\dot{x}=\sigma(y-x)$",
+        r"$\dot{y}=x(\rho-z)-y$",
+        r"$\dot{z}=xy-\beta z$",
+        r"$\rho=28$",
+    ),
+    lagrange=(
+        r"$\frac{d}{dt}\frac{\partial L}{\partial\dot{q}}=\frac{\partial L}{\partial q}$",
+        r"$L=T-V$",
+        r"$\nabla f=\lambda\nabla g$",
+        r"$L_4,\ L_5$",
+    ),
+    euler=(r"$e^{i\pi}+1=0$", r"$V-E+F=2$", r"$\zeta(2)=\pi^2/6$", r"$e=2.71828\ldots$"),
+    hamilton=(
+        r"$i^2=j^2=k^2=ijk=-1$",
+        r"$\dot{q}=\partial H/\partial p$",
+        r"$\dot{p}=-\partial H/\partial q$",
+        r"$\delta S=0$",
+    ),
+    gamow=(
+        r"$T\sim e^{-2\pi\eta}$",
+        r"$\alpha\beta\gamma$",
+        r"$T\approx 5\,K$",
+        r"$1,2,3\ldots\infty$",
+    ),
+    bogolyubov=(
+        r"$b=ua+va^{\dagger}$",
+        r"$|u|^2-|v|^2=1$",
+        r"$E=\sqrt{\xi^2+\Delta^2}$",
+        r"$R=1-K$",
+    ),
+    ostrogradsky=(
+        r"$\oint F\cdot n\,dS=\int\nabla\cdot F\,dV$",
+        r"$H\to-\infty$",
+        r"$L(q,\dot{q},\ddot{q})$",
+        r"$\iiint$",
+    ),
+    noether=(
+        r"$\partial_\mu j^\mu=0$",
+        r"$\delta S=0\ \Rightarrow\ \dot{Q}=0$",
+        r"$I_1\subset I_2\subset\ldots$",
+        r"$G/\ker f\cong\mathrm{im}\,f$",
+    ),
+    feynman=(
+        r"$\int\!\mathcal{D}x\;e^{iS/\hbar}$",
+        r"$\alpha=1/137$",
+        r"$\gamma^\mu p_\mu-m$",
+        r"$e^-\to e^-\gamma$",
+    ),
+    dirac=(
+        r"$(i\gamma^\mu\partial_\mu-m)\psi=0$",
+        r"$\langle\phi|\psi\rangle$",
+        r"$\delta(x)$",
+        r"$eg=n\hbar c/2$",
+    ),
 )
 
 # --------------------------------------------------------------------------- #
@@ -975,6 +1462,104 @@ FORMULAS = dict(
 
 #            edge colours, middle colours, ground colours, horizon, radius of the middle
 GROUNDS = {
+    "pantheon": (
+        ["#3a4a6a", "#465878", "#2e3c5a"],
+        ["#7088a8", "#8098b4", "#607898", "#90a6c0"],
+        ["#a08a68", "#b09a76", "#8e7a5a", "#c0aa84"],
+        -0.66,
+        0.95,
+    ),
+    "butterfly": (
+        ["#8ab8a8", "#9ac6b4", "#7aaa9a"],
+        ["#e8eccc", "#dce6bc", "#f0f2da", "#cfdcae"],
+        ["#8ab8a8"],
+        -2,
+        0.95,
+    ),
+    "television": (
+        ["#1c1a2c", "#26223a", "#14121f"],
+        ["#4a4668", "#5a5478", "#3a3856", "#6a5f80"],
+        ["#1c1a2c"],
+        -2,
+        0.95,
+    ),
+    "panopticon": (
+        ["#5a4a3a", "#6a5844", "#4a3c30"],
+        ["#c8a878", "#d8b888", "#b89868", "#e0c494"],
+        ["#5a4a3a"],
+        -2,
+        1.0,
+    ),
+    "collage": (
+        ["#d8c8a0", "#e4d6b0", "#ccba90"],
+        ["#f0e6cc", "#e8dcbc", "#f6eed8", "#e0d0a8"],
+        ["#d8c8a0"],
+        -2,
+        0.95,
+    ),
+    "duckrabbit": (
+        ["#c8b890", "#d6c8a2", "#baa87e"],
+        ["#f0e4c4", "#e8dab4", "#f6eed6", "#e0cfa4"],
+        ["#c8b890"],
+        -2,
+        0.95,
+    ),
+    "ladder": (
+        ["#dcdcd8", "#e2e2de", "#d6d6d2"],
+        ["#e4e4e0", "#e8e8e4", "#e0e0dc", "#ececea"],
+        ["#dcdcd8"],
+        -2,
+        0.95,
+    ),
+    "new_year": (
+        ["#141232", "#1c1844", "#0e0c26"],
+        ["#2a2460", "#342c70", "#221e54", "#40347c"],
+        ["#e8eef8", "#d4e0f0", "#f4f6fa", "#c4d4ea"],
+        -0.72,
+        0.95,
+    ),
+    "april_fish": (
+        ["#4a9ac8", "#3a88b8", "#5cacd4"],
+        ["#8cd0e4", "#a4dcea", "#78c4dc", "#b8e6f0"],
+        ["#6ab04a", "#7cc058", "#5aa03e", "#a0cc60"],
+        -0.72,
+        0.95,
+    ),
+    "vyshyvanka": (
+        ["#6ab4e8", "#5aa6de", "#7cc0ee"],
+        ["#a4d6f4", "#b8e0f8", "#92ccf0", "#c8e8fa"],
+        ["#5aa83e", "#6cb84a", "#4a9834", "#8ac85a"],
+        -0.66,
+        0.95,
+    ),
+    "mykolai": (
+        ["#1c2858", "#26346c", "#141e46"],
+        ["#3c5098", "#4a60a8", "#304488", "#5a70b4"],
+        ["#f0f4fa", "#dce6f2", "#ffffff", "#c8d8ec"],
+        -0.7,
+        0.95,
+    ),
+    "clocks": (
+        ["#4a2a1c", "#5c3524", "#3a2018"],
+        ["#a8683a", "#b87a44", "#965a34", "#c48a50"],
+        ["#4a2a1c"],
+        -2,
+        0.95,
+    ),
+    "coils": (
+        ["#8fae9c", "#7a9c8c", "#a4c0ac"],
+        ["#efe4c0", "#e8d8a8", "#f5edd2", "#dfd0a4"],
+        ["#7a6a4a"],
+        -2,
+        0.95,
+    ),
+    "apples": (
+        ["#8cc4e8", "#76b4e0", "#a2d2ee"],
+        ["#cfe8f2", "#bcdff0", "#e0f0f0", "#aed8ee"],
+        ["#7cb84a", "#6aa83c", "#8cc85a", "#a8cf5a"],
+        -0.55,
+        0.95,
+    ),
     # sky, light patch, land, horizon, size of the patch
     "valentine": (
         ["#c43a5e", "#a82a54", "#d8506a"],
@@ -2671,7 +3256,10 @@ def paint_pi_day(st, p, f, t):
     for k in range(4):
         d = np.exp(1j * (turn + k * np.pi / 4))
         p.line(c - 0.9 * r * d, c + 0.9 * r * d, 9, ORA, n=6)
-    face(p, c, 0.68 * r, 0.15 * np.sin(2 * t), 0.2 + 0.14 * np.sin(4 * t), 3, st.look(q, f), t)
+    if st.person:  # Einstein was born on Pi Day
+        st.hero(p, c, 0.95 * r, 0.12 * np.sin(2 * t), t, st.look(q, f))
+    else:
+        face(p, c, 0.68 * r, 0.15 * np.sin(2 * t), 0.2 + 0.14 * np.sin(4 * t), 3, st.look(q, f), t)
     st.things(p, f, 0.4, kit=[donut, cat, duck, mug])
 
 
@@ -2885,7 +3473,841 @@ def paint_sunflower(st, p, f, t):
     st.things(p, f, 0.42, kit=[varenyk, cat, pickles, duck])
 
 
+def _flea(p, q, u, c, r):
+    """The flea of Micrographia."""
+    X = upright(q, u, r)
+    for x, d in ((-0.4, -0.35), (0.0, 0.1), (0.35, 0.45)):
+        p.stroke([X(x, -0.3), X(x + d - 0.2, -0.75), X(x + d + 0.15, -1.15)], r * 0.13, INK, dry=0)
+    a = np.linspace(0, 6.1, 16)
+    poly(p, X(0.95 * np.cos(a), 0.62 * np.sin(a)), r * 0.28, BRN * 1.2, 4)
+    for x in (-0.45, -0.1, 0.25):
+        p.stroke([X(x, 0.5), X(x + 0.12, 0), X(x, -0.5)], r * 0.09, INK, dry=0.1)
+    p.blob(X(0.68, 0.15), r * 0.17, WHT, w=r * 0.14)
+    p.blob(X(0.72, 0.15), r * 0.08, INK, w=r * 0.08)
+
+
+def _apple(p, z, r, c, t, look=None, i=0):
+    a = np.linspace(0, 2 * np.pi, 26)[:-1]
+    poly(p, z + r * (1 - 0.16 * np.exp(-8 * (a - np.pi / 2) ** 2)) * np.exp(1j * a), r * 0.36, c, 5)
+    p.stroke([z + 0.8j * r, z + 0.1 * r + 1.35j * r], r * 0.16, BRN, dry=0.05)
+    poly(
+        p,
+        [z + 1.05j * r, z + r * (0.45 + 1.4j), z + r * (0.8 + 1.15j), z + r * (0.4 + 1.0j)],
+        r * 0.2,
+        GRN,
+        3,
+    )
+    if look is not None:
+        face(
+            p,
+            z - 0.05j * r,
+            0.66 * r,
+            0.2 * np.sin(2 * t + i),
+            0.2 + 0.13 * np.sin(4 * t + 2 * i),
+            i,
+            look,
+            t,
+        )
+
+
+def _apple_bob(p, q, u, c, r):
+    _apple(p, q, 0.8 * r, RED if c[0] > 0.6 else GRN * 1.1, 0.0)
+
+
+def paint_clocks(st, p, f, t):
+    st.smears(p, f)
+    st.springs(p, f, "string", 4.8, 9, 11, WHT)
+    a, b = (_net_curve(st, q, f, 50) for q in st.s.beam)
+    poly(p, np.concatenate([a, b[::-1]]), 26, BRN * 1.25, 10)
+    for u in (0.3, 0.7):
+        p.stroke(a[1:-1] + (b - a)[1:-1] * u, 6, BRN * 0.7, dry=0.4)
+    st.springs(p, f, "rung", 3.8, 4, 9, YEL)
+    for q in (*st.s.beam[0], *st.s.beam[1]):
+        bauble(p, st.Z(st.node[q, f]), 9, CC[q % 8], WHT)
+    for i, n in enumerate(st.s.cases):
+        z, r = st.Z(st.node[n, f]), 0.86 * st.px
+        rot = 0.10 * np.sin(1.6 * t + 2 * i)
+        X = lambda x, y: z + r * (x + 1j * y) * np.exp(1j * rot)
+        c = [RED, BLU, GRN, LIL][i]
+        poly(p, [X(-0.85, -0.7), X(0.85, -0.7), X(0.7, -1.75), X(-0.7, -1.75)], 22, INK * 2.2, 7)
+        J = st.Z(st.J[n][:, f])  # the real double pendulum swings in the case
+        p.line(J[0], J[1], 8, YEL, n=5, dry=0)
+        p.line(J[1], J[2], 8, YEL, n=5, dry=0)
+        bauble(p, J[1], 12, ORA, WHT)
+        p.blob(J[2], 0.27 * st.px, YEL, w=15)
+        p.ring(J[2], 0.27 * st.px, 5, INK)
+        poly(p, [X(-1.05, 0.55), X(0, 1.5), X(1.05, 0.55), X(1.0, -0.85), X(-1.0, -0.85)], 24, c, 8)
+        p.blob(z, 0.80 * r, WHT, w=22)
+        p.ring(z, 0.80 * r, 9, INK)
+        for k in range(12):
+            d = np.exp(1j * (rot + k * np.pi / 6))
+            p.line(z + 0.64 * r * d, z + 0.75 * r * d, 5, INK, n=3, dry=0)
+        q = st.node[n, f]
+        face(p, z, 0.52 * r, rot, 0.2 + 0.14 * np.sin(5 * t + i), i + 1, st.look(q, f), t)
+        for ln, w, speed in ((0.45, 8, 0.35), (0.68, 6, 4.2)):
+            p.line(
+                z,
+                z + ln * r * np.exp(1j * (np.pi / 2 - speed * t - i)),
+                w,
+                [INK, RED][w == 6],
+                n=4,
+                dry=0,
+            )
+    q = st.node[0, f]
+    st.hero(p, st.Z(q), 1.15 * st.px, 0.1 * np.sin(1.7 * t), t, st.look(q, f), body=True)
+    st.formulas(
+        p,
+        t,
+        ((0, 0.5, 0.055, 42), (1, 0.5, 0.71, 36), (2, 0.11, 0.05, 32), (3, 0.89, 0.05, 32)),
+        [WHT, YEL],
+        4.4,
+    )
+
+
+def paint_coils(st, p, f, t):
+    st.smears(p, f)
+    st.springs(p, f, "web", 3.6, 8, 9, ORA)
+    st.springs(p, f, "string", 4.6, 9, 11, WHT)
+    st.springs(
+        p,
+        f,
+        "coil",
+        6,
+        6,
+        17,
+        [RED] * 5 + [BLU] * 5 + [GRN] * 5 + [HOT] * 5 + [TUR] * 5 + [VIO] * 5,
+    )
+    p.line(20 + 1j * (W - 62), W - 20 + 1j * (W - 62), 46, INK, n=14, dry=0)
+    p.line(20 + 1j * (W - 62), W - 20 + 1j * (W - 62), 32, BRN, n=14, dry=0.1)
+    q = st.node[0, f]
+    st.hero(p, st.Z(q), 1.2 * st.px, 0.1 * np.sin(1.7 * t), t, st.look(q, f), body=True)
+    for i, n in enumerate(st.s.weights):
+        q, r = st.node[n, f], (0.46 + 0.07 * (i % 3)) * st.px
+        z = st.Z(q)
+        X = lambda x, y: z + r * (x + 1j * y)
+        p.ring(X(0, 1.15), 0.24 * r, 7, INK)
+        poly(
+            p,
+            [X(-0.6, 1.0), X(0.6, 1.0), X(1.15, -1.0), X(-1.15, -1.0)],
+            r * 0.4,
+            [YEL, ORA, TUR, LIL, GRN, RED][i],
+            8,
+        )
+        face(
+            p,
+            z - 0.1j * r,
+            0.72 * r,
+            0.12 * np.sin(2 * t + i),
+            0.2 + 0.14 * np.sin(4 * t + i),
+            i,
+            st.look(q, f),
+            t,
+        )
+    st.things(p, f, 0.36, kit=[_flea, duck, mushroom, _flea, cat, fish])
+    st.formulas(
+        p,
+        t,
+        ((0, 0.5, 0.05, 46), (1, 0.5, 0.115, 38), (2, 0.14, 0.05, 36), (3, 0.86, 0.05, 36)),
+        [INK],
+        4.6,
+    )
+
+
+def paint_apples(st, p, f, t):
+    p.blob(960 + 560j, 44, WHT, w=20)  # the Moon falls too
+    p.ring(960 + 560j, 44, 5, INK)
+    face(p, 960 + 560j, 30, 0.1 * np.sin(t), 0.2, 0, -1 + 0j, t)
+    hub, r = st.Z(st.node[st.s.crown_hub, f]), p.r
+    trunk = curve(
+        [W * 0.70 + 90j, W * 0.68 + 260j, 0.5 * (hub + W * 0.68) + 60j, hub + 90 - 40j], 24
+    )
+    p.stroke(trunk, 96, INK, dry=0)
+    p.stroke(trunk, 80, BRN, dry=0.15)
+    for d in (-22, 4, 25):
+        p.stroke(trunk + d, 6, BRN * 0.55, dry=0.4)
+    z = _outline(st, st.s.crown, f)
+    poly(p, z[:-1], 34, GRN * 0.8, 0)
+    n = len(z) - 1
+    for k in range(120):  # leaves follow the stretching crown
+        q = hub + (z[(k * 47) % n] - hub) * np.sqrt((k + 0.5) / 120) * 0.95
+        a = r.uniform(0, 6.28)
+        p.stroke(
+            [q, q + 15 * np.exp(1j * a), q + 32 * np.exp(1j * (a + 0.4))],
+            17,
+            [GRN, GRN * 0.6, np.clip(GRN * 1.3, 0, 1), YEL * 0.8][k % 4],
+            dry=0.2,
+            taper=0.6,
+        )
+    p.stroke(z, 15, INK, dry=0)
+    st.springs(p, f, "loop", 4, 5, 10, YEL)
+    face(
+        p,
+        hub + 0.1j * st.px,
+        0.95 * st.px,
+        0.1 * np.sin(1.4 * t),
+        _loop_gap(st, st.s.crown, f),
+        2,
+        st.look(st.node[st.s.crown_hub, f], f),
+        t,
+    )
+    st.smears(p, f)
+    st.springs(p, f, "web", 3.6, 8, 9, ORA)
+    st.springs(p, f, "string", 4.8, 9, 12, BRN)
+    q = st.node[0, f]
+    st.hero(p, st.Z(q), 1.25 * st.px, 0.1 * np.sin(1.7 * t), t, st.look(q, f), body=True)
+    st.things(p, f, 0.42, kit=[_apple_bob, cat, _apple_bob, duck])
+    for i, n in enumerate(st.s.apples):
+        q = st.node[n, f]
+        _apple(
+            p,
+            st.Z(q),
+            0.46 * st.px,
+            [RED, HOT, RED, GRN * 1.15, YEL, RED, ORA][i],
+            t,
+            st.look(q, f),
+            i,
+        )
+    st.formulas(
+        p,
+        t,
+        ((0, 0.19, 0.25, 40), (1, 0.84, 0.31, 38), (2, 0.17, 0.05, 32), (3, 0.83, 0.05, 32)),
+        [INK],
+        4.6,
+    )
+
+
+# --------------------------------------------------------------------------- #
+# Painting: philosophers with a style of their own                            #
+# --------------------------------------------------------------------------- #
+
+
+def _gift(p, q, u, c, r):
+    X = upright(q, u, r)
+    poly(p, [X(-0.8, 0.6), X(0.8, 0.6), X(0.8, -0.8), X(-0.8, -0.8)], r * 0.3, c, 4)
+    p.line(X(0, 0.6), X(0, -0.8), r * 0.22, YEL, n=4, dry=0.05)
+    for m in (-1, 1):
+        p.stroke([X(0, 0.6), X(m * 0.45, 1.1), X(m * 0.6, 0.7), X(0, 0.6)], r * 0.16, YEL, dry=0.05)
+
+
+def _ticket(p, q, u, c, r):
+    """A scrap of paper with scribbles."""
+    X = upright(q, u, r)
+    poly(p, [X(-0.7, 0.9), X(0.75, 0.8), X(0.7, -0.95), X(-0.75, -0.85)], r * 0.3, WHT, 4)
+    for y in (0.45, 0.1, -0.25, -0.6):
+        x = np.linspace(-0.45, 0.45, 7)
+        p.stroke(X(x, y + 0.06 * (-1) ** np.arange(7)), r * 0.09, INK, dry=0.05)
+
+
+def paint_television(st, p, f, t):
+    st.smears(p, f)
+    st.springs(p, f, "string", 4.8, 9, 11, WHT)
+    tones = [TUR * 0.7, PNK, YEL, LIL, GRN]
+    for i, (_, B) in enumerate(st.s.sets):
+        B = st.Z(st.node[B, f])
+        X = lambda x, y: (  # bilinear map of the unit square onto the bent case
+            (1 - x) * (1 - y) * B[0] + x * (1 - y) * B[1] + x * y * B[2] + (1 - x) * y * B[3]
+        )
+        e = (B[1] - B[0]) / abs(B[1] - B[0])
+        for x in (0.3, 0.62):
+            p.line(X(0.45, 1), X(x + 0.1, 1.32), 5, INK, n=4)
+        for x in (0.15, 0.85):
+            p.line(X(x, 0), X(x + 0.12 * (x - 0.5), -0.13), 13, INK, n=3, dry=0)
+        poly(p, B, 24, [BRN, RED, BLU, GRN, ORA][i], 9, np.angle(e))
+        poly(p, [X(0.07, 0.1), X(0.76, 0.1), X(0.76, 0.9), X(0.07, 0.9)], 22, tones[i], 7)
+        for y in (0.75, 0.55):
+            p.blob(X(0.88, y), 0.11 * st.px * (1.4 if i == 0 else 1), YEL, w=9)
+        for y in (0.2, 0.28, 0.36):
+            p.line(X(0.82, y), X(0.94, y), 4, INK, n=3)
+        r = (1.0 if i == 0 else 0.62) * st.px
+        beat = t - 0.22 * i  # the copies lag behind an original that is one of them
+        look = np.exp(0.8j * beat) * 0.6
+        st.hero(p, X(0.415, 0.46), r * 0.92, np.angle(e) + 0.08 * np.sin(1.7 * beat), beat, look)
+    st.things(p, f, 0.4, kit=[telly, telly, duck, telly])
+    st.formulas(p, t, ((0, 0.5, 0.045, 38), (1, 0.5, 0.945, 38)), [YEL], 4.4)
+
+
+def paint_panopticon(st, p, f, t):
+    st.smears(p, f)
+    c, cells = st.Z(st.node[0, f]), st.Z(st.node[st.s.cells, f])
+    st.springs(p, f, "spoke", 3.6, 14, 9, WHT)
+    st.springs(p, f, "wall", 6, 6, 14, ORA)
+    for i, z in enumerate(cells):
+        e = (z - c) / abs(z - c)
+        X = lambda x, y: z + 0.92 * st.px * (x + 1j * y) * e / 1j
+        poly(
+            p,
+            [X(-0.8, -0.8), X(0.8, -0.8), X(1.0, 0.85), X(-1.0, 0.85)],
+            24,
+            [BLU, VIO, TUR][i % 3],
+            9,
+        )
+        gaze = (c - z) / abs(c - z)  # everyone watches the tower
+        face(p, z, 0.58 * st.px, np.angle(e / 1j), 0.2 + 0.13 * np.sin(4 * t + i), i, gaze, t)
+        for x in (-0.55, -0.18, 0.18, 0.55):
+            p.line(X(x, -0.8), X(1.15 * x, 0.85), 6, INK, n=5, dry=0)
+    st.things(p, f, 0.36, 3)
+    r = 1.5 * st.px
+    a = np.linspace(0, 2 * np.pi, 9)[:-1] + np.pi / 8
+    poly(p, c + r * np.exp(1j * a), 28, YEL * 0.9, 11)
+    p.ring(c, 0.83 * r, 8, BRN)
+    for k in range(8):
+        d = np.exp(1j * (np.pi / 4 * k))
+        p.line(c + 0.84 * r * d, c + 0.92 * r * d, 16, INK, n=3, dry=0)
+    lamp = np.exp(0.95j * t)
+    st.hero(p, c - 6j, 1.0 * st.px, 0.08 * np.sin(1.7 * t), t, 0.8 * lamp)
+
+
+def paint_collage(st, p, f, t):
+    st.smears(p, f)
+    st.springs(p, f, "string", 5, 9, 12, [RED, BLU, GRN, INK, ORA])
+    kit = [telly, cow, fish, mushroom, boot, duck, varenyk, mug, donut, pickles, cat, sausage]
+    for i, n in enumerate(st.s.bits):
+        q = st.node[n, f]
+        z, u = st.Z(q), np.exp(1j * (-np.pi / 2 + 0.7 * np.sin(1.3 * t + 2 * i)))
+        size = (0.62 + 0.12 * (i % 3)) * st.px
+        if i % 3 == 2:
+            head(
+                p,
+                z,
+                0.75 * size,
+                0.2 * np.sin(1.5 * t + i),
+                0.2 + 0.1 * np.sin(4 * t + i),
+                st.look(q, f),
+                i,
+                t,
+            )
+        else:
+            kit[i](p, z, u, CC[(3 * i) % 8], size)
+    st.things(p, f, 0.42, kit=[_ticket, donut, _ticket, boot, duck])
+    q = st.node[0, f]
+    st.hero(p, st.Z(q), 1.25 * st.px, 0.35 * np.sin(1.1 * t), t, st.look(q, f), body=True)
+    st.formulas(p, t, ((0, 0.24, 0.94, 44), (1, 0.78, 0.06, 48)), [INK, RED], 5)
+
+
+def paint_duckrabbit(st, p, f, t):
+    rabbit = f >= st.T / 2 + 5
+    st.smears(p, f)
+    st.springs(p, f, "string", 4.8, 9, 11, BRN)
+    if rabbit:  # a meadow, or a pond
+        for k in range(40):
+            x = 28 * k
+            p.stroke(
+                [x, x + 6 * np.sin(2 * t + k) + 34j, x + 14 * np.sin(2 * t + k) + 78j],
+                9,
+                [GRN, GRN * 0.7][k % 2],
+                dry=0.1,
+                taper=0.7,
+            )
+    else:
+        for k in range(5):
+            x = np.linspace(-10, W + 10, 40)
+            p.stroke(
+                x + 1j * (18 + 24 * k + 8 * np.sin(0.03 * x + 2 * t + k)),
+                9,
+                [BLU, TUR][k % 2],
+                dry=0.2,
+            )
+    L = st.s.skin
+    z = _body(st, p, L, f, WHT if rabbit else YEL, 30, BRN)
+    P = st.Z(st.node[L, f])
+    for tip, a, b in ((14, 13, 15), (18, 17, 19)):  # the bill, or two ears
+        root = 0.5 * (P[a - 1] + P[b + 1]) if tip == 14 else 0.5 * (P[16] + P[20])
+        c, end = (PNK, 0.80) if rabbit else (ORA, 1.0)
+        mid = 0.5 * (P[a] + P[b])
+        p.stroke(
+            curve([root, mid, P[tip]], 14)[: int(14 * end)],
+            34 if rabbit else 48,
+            c,
+            dry=0.05,
+            taper=0.6,
+        )
+    c = st.Z(st.node[st.s.hub, f])
+    eye, look = c + st.px * (0.75 + 0.35j), (1 if rabbit else -1) * (0.75 + 0.1j)
+    for m in range(26):  # engraved hatching
+        q = (
+            c
+            + st.px * (1.2 + 0.6j)
+            + (z[(m * 4 + 6) % (len(z) - 1)] - c - st.px * (1.2 + 0.6j)) * 0.8
+        )
+        p.line(q, q + (18 - 20j), 3.5, INK, n=3, dry=0.1)
+    p.blob(eye, 0.33 * st.px, WHT, w=16)
+    p.ring(eye, 0.33 * st.px, 8, INK)
+    p.blob(eye + 0.13 * st.px * look, 0.16 * st.px, INK, w=11)
+    if rabbit:
+        nose = P[4]
+        p.blob(nose, 17, PNK, w=13)
+        for k in (-1, 0, 1):
+            p.line(
+                nose, nose + 78 * np.exp(1j * (-0.2 + 0.3 * k + 0.05 * np.sin(9 * t))), 4, INK, n=4
+            )
+        for x in (0, 13):
+            p.line(P[5] + x - 5j, P[5] + x - 34j, 12, WHT, n=3, dry=0)
+    else:
+        for m in (-1, 1):
+            p.blob(0.6 * P[13] + 0.4 * P[17] + 8 * m, 5, INK, w=6)
+    st.springs(p, f, "loop", 3.4, 5, 8, HOT if rabbit else YEL)
+    st.things(p, f, 0.42, kit=[fish, duck, mushroom, cat])
+    q = st.node[0, f]
+    st.hero(
+        p,
+        st.Z(q),
+        1.05 * st.px,
+        0.1 * np.sin(1.7 * t),
+        t,
+        (c - st.Z(q)) / abs(c - st.Z(q)),
+        body=True,
+    )
+    st.formulas(p, t, ((0, 0.22, 0.17, 40), (1, 0.5, 0.95, 40)), [INK], 4.6)
+
+
+def paint_ladder(st, p, f, t):
+    a, b = (_net_curve(st, q, f, 50) for q in st.s.rails)
+    for rail in (a, b):
+        p.stroke(rail, 25, INK, dry=0)
+        p.stroke(rail, 13, WHT, dry=0)
+    st.springs(p, f, "rail", 3.6, 6, 9, WHT)
+    A, B = (st.Z(st.node[q, f]) for q in st.s.rails)
+    for i, (x, y) in enumerate(zip(A, B)):
+        p.line(x, y, 23, INK, n=6, dry=0)
+        p.line(x, y, 12, WHT, n=6, dry=0)
+        if i < 7:  # the seven main propositions, numbered from the bottom rung
+            side = 1 if i % 2 else -1
+            o = (y if side > 0 else x) + side * 62
+            p.ring(o, 30, 4, INK, wob=0)
+            formula(p, str(7 - i), o, 34, INK, 0.0, 4)
+    st.springs(p, f, "rung", 4, 6, 9, WHT)
+    st.springs(p, f, "string", 5, 7, 11, WHT)
+    for i, n in enumerate(st.pend):
+        st.rods(p, n, f, 4)
+        J, u = st.Z(st.J[n][:, f]), st.unit(n, f)
+        p.ring(J[1], 9, 4, INK, wob=0)
+        [duck, _ticket, cat, boot][i](p, J[2], u, WHT, 0.42 * st.px)
+        arc = np.linspace(-np.pi / 2, np.angle(J[1] - J[0]), 14)
+        p.stroke(J[0] + 34 * np.exp(1j * arc), 3, INK, dry=0)  # measured angles
+    q = st.node[0, f]
+    z = st.Z(q)
+    st.hero(p, z, 1.0 * st.px, 0.07 * np.sin(1.7 * t), t, st.look(q, f), body=True)
+    for s_ in (-1, 1):  # dimension lines
+        p.line(
+            z + s_ * 1.0 * st.px + 1.95j * st.px,
+            z + s_ * 1.0 * st.px + 1.7j * st.px,
+            3,
+            INK,
+            n=3,
+            dry=0,
+        )
+    p.line(z + (-1 + 1.82j) * st.px, z + (1 + 1.82j) * st.px, 3, INK, n=3, dry=0)
+    st.formulas(
+        p,
+        t,
+        ((0, 0.17, 0.72, 36), (1, 0.82, 0.72, 38), (2, 0.18, 0.12, 36), (3, 0.82, 0.12, 36)),
+        [INK],
+        4.2,
+    )
+
+
+# --------------------------------------------------------------------------- #
+# Painting: New Year, April Fools' Day, Vyshyvanka Day, St Nicholas           #
+# --------------------------------------------------------------------------- #
+
+
+def paint_new_year(st, p, f, t):
+    r = np.random.default_rng(4)
+    for k in range(9):  # fireworks
+        born, z = r.uniform(-1, 3) + 1.9 * (k % 4), r.uniform(80, W - 80) + 1j * r.uniform(
+            620, 1010
+        )
+        age = (t - born) % 4.2
+        c = CC[k % 8]
+        if age < 1.9:
+            R = 150 * (1 - np.exp(-2.6 * age))
+            for a in np.linspace(0, 2 * np.pi, 15)[:-1]:
+                d, drop = np.exp(1j * (a + k)), -26j * age**2
+                p.stroke(
+                    [z + 0.55 * R * d + 0.5 * drop, z + R * d + drop],
+                    max(3, 13 - 5 * age),
+                    [c, YEL][k % 2 if a > 3 else 0],
+                    dry=0.1,
+                )
+    st.smears(p, f)
+    st.springs(p, f, "string", 4.8, 9, 11, WHT)
+    for i in (1, 2):
+        _body(st, p, st.s.skins[i], f, WHT * 0.93, 18, TUR)
+        P = st.Z(st.node[st.s.skins[i], f])
+        poly(p, [P[11], P[3], P[4], P[10]], 16, YEL, 0)
+        for k in range(7):
+            u = (0.5 * t + k / 7) % 1
+            p.blob(
+                P[10] * (1 - k / 6) + P[4] * k / 6 + u * 1.3 * (P[1] - 0.5 * (P[4] + P[10])),
+                7,
+                WHT,
+                w=7,
+            )
+        face(
+            p,
+            0.5 * (P[11] + P[3]) + 6j,
+            0.36 * st.px,
+            0.2 * np.sin(2 * t + i),
+            0.25 + 0.1 * np.sin(4 * t + i),
+            i,
+            st.look(st.node[st.s.hubs[i], f], f),
+            t,
+        )
+    L, q = st.s.skins[0], st.node[st.s.hubs[0], f]
+    z, c = _body(st, p, L, f, WHT, 30, YEL), st.Z(q)
+    st.springs(p, f, "loop", 3.8, 5, 9, RED)
+    n = len(z) - 1
+    for k, text in enumerate(
+        ("XII", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI")
+    ):
+        o = c + 0.82 * (z[round(k * n / 12) % n] - c)
+        formula(
+            p,
+            text,
+            o,
+            34,
+            RED if k == 0 else INK,
+            -k * np.pi / 6 if k not in (4, 5, 6, 7, 8) else 0,
+            5,
+        )
+    face(
+        p,
+        c - 0.35j * st.px,
+        1.0 * st.px,
+        0.1 * np.sin(1.7 * t),
+        _loop_gap(st, L, f),
+        1,
+        st.look(q, f),
+        t,
+    )
+    left = max(0.0, 14.0 - t)  # both hands meet at twelve two seconds before the end
+    for ln, w, a in ((0.95, 20, 0.022 * left), (1.62, 13, 0.27 * left)):
+        d = np.exp(1j * (np.pi / 2 + a))
+        p.line(c, c + ln * st.px * d, w, INK, n=6, dry=0)
+    p.blob(c, 17, RED, w=12)
+    st.things(p, f, 0.42, kit=[_starlet, donut, _starlet, _gift, varenyk])
+
+
+def paint_april_fish(st, p, f, t):
+    for x, y, v in zip(st.sx[:26], st.sy, st.sp):
+        p.ring(x + 1j * ((y + 95 * v * t) % W), 8 + 11 * v, 4, WHT)
+    for k in range(4):
+        x, y = 140 + 270 * k, 60 + 18 * (k % 2)
+        poly(
+            p,
+            [x - 44 + 1j * y, x + 40 + 1j * y, x + 42 + 1j * (y + 70), x - 42 + 1j * (y + 66)],
+            18,
+            [WHT, PNK, YEL, TUR][k],
+            5,
+        )
+        poly(p, [x - 58 + 1j * (y + 64), x + 56 + 1j * (y + 70), x + 1j * (y + 128)], 18, RED, 5)
+        p.line(x + 1j * y, x + 34j + 1j * y, 18, BRN, n=4)
+    st.smears(p, f)
+    st.springs(p, f, "string", 4.8, 9, 11, WHT)
+    for i, L in enumerate(st.s.skins):
+        _body(st, p, L, f, [ORA, HOT, TUR][i], 28 if i == 0 else 18, YEL)
+        q = st.node[st.s.hubs[i], f]
+        c, P, k = st.Z(q), st.Z(st.node[L, f]), len(L)
+        for m in range(2 if i else 4):  # scales
+            for y in (-0.5, 0, 0.5):
+                o = c + (0.75 if i else 1.55) * st.px * (-0.25 - 0.28 * m + 1j * y * 0.75)
+                p.stroke(
+                    o + (0.13 if i else 0.27) * st.px * np.exp(1j * np.linspace(1.7, 4.6, 8)),
+                    5,
+                    INK,
+                    dry=0.05,
+                )
+        head_ = c + 0.45 * (P[k // 4] - c)
+        size = (0.42 if i else 1.0) * st.px
+        face(
+            p, head_, size, 0.2 * np.sin(1.8 * t + i), _loop_gap(st, L, f), i + 2, st.look(q, f), t
+        )
+        if i == 0:  # a jester's cap
+            for m, a, colour in ((-1, 2.3, RED), (0, 1.57, YEL), (1, 0.85, BLU)):
+                base, tip = head_ + size * (0.45 * m + 0.95j), head_ + size * 2.0 * np.exp(
+                    1j * (a + 0.1 * np.sin(5 * t + m))
+                )
+                poly(p, [base - 0.36 * size, base + 0.36 * size, tip], 18, colour, 6)
+                bauble(p, tip, 15, YEL, WHT)
+    st.springs(p, f, "loop", 3.2, 5, 8, WHT)
+    st.things(p, f, 0.42, kit=[fish, boot, fish, telly, cow])
+
+
+def paint_vyshyvanka(st, p, f, t):
+    st.smears(p, f)
+    ends = st.Z(st.node[st.s.line, f])
+    rope = curve([-10 + 1j * (ends[0].imag + 20), *ends, W + 10 + 1j * (ends[-1].imag + 20)], 40)
+    p.stroke(rope, 11, INK, dry=0)
+    p.stroke(rope, 5, YEL, dry=0)
+    st.springs(p, f, "string", 5.5, 5, 11, BRN)
+    net = {k: st.Z(st.node[n, f]) for k, n in st.s.net.items()}
+    cells = [
+        k
+        for k in net
+        if (k[0] + 1, k[1]) in net and (k[0] + 1, k[1] + 1) in net and (k[0], k[1] + 1) in net
+    ]
+    corner = lambda i, j: (net[i, j], net[i + 1, j], net[i + 1, j + 1], net[i, j + 1])
+    for k in cells:
+        poly(p, corner(*k), 26, WHT, 0)
+    for i, j in cells:
+        a, b, c, d = corner(i, j)
+        M = lambda u, v: (1 - v) * ((1 - u) * a + u * b) + v * ((1 - u) * d + u * c)
+        side = lambda pts: np.array([M(u, v) for u, v in pts])
+        front, cuff, hem = i in (-1, 0), i in (-5, 4), j == 6
+        if front or cuff or hem or abs(i + 0.5) == 3.5:
+            main, other = (RED, INK) if (i + j) % 2 else (INK, RED)
+            p.stroke(
+                side([(0.5, 0.08), (0.92, 0.5), (0.5, 0.92), (0.08, 0.5), (0.5, 0.08)]),
+                13,
+                main,
+                dry=0,
+            )
+            p.blob(M(0.5, 0.5), 12, other, w=11)
+            for u, v in ((0.1, 0.1), (0.9, 0.1), (0.1, 0.9), (0.9, 0.9)):
+                p.blob(M(u, v), 7, other, w=8)
+    for path in (
+        [(i, 0) for i in range(-5, 6)],
+        [(i, 7) for i in range(-2, 3)],
+        [(-2, j) for j in range(2, 8)],
+        [(2, j) for j in range(2, 8)],
+        [(-5, j) for j in range(3)],
+        [(5, j) for j in range(3)],
+        [(-5, 2), (-4, 2), (-3, 2), (-2, 2)],
+        [(2, 2), (3, 2), (4, 2), (5, 2)],
+    ):
+        p.stroke(curve([net[q] for q in path], 30), 9, INK, dry=0)
+    st.things(p, f, 0.5, kit=[varenyk, duck, _flowerlet, cat, varenyk])
+    q = st.node[0, f]
+    c, r = st.Z(q), 0.98 * st.px
+    face(p, c, r, 0.12 * np.sin(1.7 * t), 0.24 + 0.13 * np.sin(3.5 * t), 1, st.look(q, f), t)
+    for k, a in enumerate(np.linspace(0.25, np.pi - 0.25, 7)):  # a wreath
+        _flower(
+            p,
+            c + 1.12 * r * np.exp(1j * (a + 0.05 * np.sin(2 * t))),
+            25,
+            [RED, YEL, BLU, HOT][k % 4],
+            0.5 * np.sin(t + k),
+            [INK, RED, WHT, YEL][k % 4],
+        )
+
+
+def _flowerlet(p, q, u, c, r):
+    p.line(q, q - 1.5 * r * u, r * 0.2, GRN, n=4)
+    _flower(p, q, 0.85 * r, RED, np.angle(u), INK)
+
+
+def paint_mykolai(st, p, f, t):
+    st.snow(p, t, 14)
+    st.smears(p, f)
+    st.springs(p, f, "string", 4.8, 9, 11, WHT)
+    for i in (1, 2):
+        L, q = st.s.skins[i], st.node[st.s.hubs[i], f]
+        _body(st, p, L, f, [0, GRN, BLU][i], 20, YEL)
+        P = st.Z(st.node[L, f])
+        p.line(0.5 * (P[1] + P[2]), 0.5 * (P[7] + P[8]), 19, RED, n=6, dry=0.05)
+        p.line(0.5 * (P[4] + P[5]), 0.5 * (P[10] + P[11]), 19, RED, n=6, dry=0.05)
+        for m in (-1, 1):
+            o = 0.5 * (P[1] + P[2])
+            p.stroke([o, o + m * 34 + 44j, o + m * 52 + 12j, o], 13, YEL, dry=0.05)
+        face(
+            p,
+            st.Z(q),
+            0.46 * st.px,
+            0.15 * np.sin(2 * t + i),
+            _loop_gap(st, L, f),
+            i,
+            st.look(q, f),
+            t,
+        )
+    L, q = st.s.skins[0], st.node[st.s.hubs[0], f]
+    _body(st, p, L, f, RED, 32, YEL)
+    c = st.Z(q)
+    P, r = st.Z(st.node[L, f]), 1.12 * st.px
+    p.stroke(curve([P[0], c, P[12]], 14), 40, WHT, dry=0.1)
+    for k in range(5):
+        o = P[0] + (P[12] - P[0]) * (0.42 + 0.12 * k)
+        p.line(o - 13, o + 13, 7, ORA, n=3)
+        p.line(o - 13j, o + 13j, 7, ORA, n=3)
+    st.springs(p, f, "loop", 3.6, 5, 9, WHT)
+    hold = 0.5 * (P[6] + c) + 60  # the crosier
+    p.stroke([hold - 190j, hold + 150j], 16, INK, dry=0)
+    p.stroke([hold - 190j, hold + 150j], 9, YEL, dry=0)
+    hook = hold + 150j + 38 + 38 * np.exp(1j * np.linspace(np.pi, -1.9, 16))
+    p.stroke(hook, 16, INK, dry=0)
+    p.stroke(hook, 9, YEL, dry=0)
+    h = c + 1.55j * st.px
+    rot = 0.08 * np.sin(1.7 * t)
+    X = lambda x, y: h + r * (x + 1j * y) * np.exp(1j * rot)
+    face(p, h, r, rot, 0.22 + 0.12 * np.sin(3.3 * t), 1, st.look(q, f), t)
+    for k in range(17):  # beard
+        a = np.pi * (1.02 + 0.96 * k / 16)
+        d = np.cos(a) + 1j * np.sin(a)
+        end = X(d.real * 0.95, 1.55 * d.imag - 0.1 + 0.04 * np.sin(2.5 * t + k))
+        p.stroke(
+            [X(0.78 * d.real, 0.75 * d.imag - 0.05), end],
+            22,
+            [WHT, WHT * 0.86, WHT * 0.95][k % 3],
+            dry=0.1,
+        )
+    for m in (-1, 1):
+        p.stroke([X(0, -0.18), X(m * 0.3, -0.22), X(m * 0.55, -0.42)], 19, WHT, dry=0.05)
+    poly(
+        p, [X(-0.78, 0.72), X(-0.92, 1.35), X(0, 2.35), X(0.92, 1.35), X(0.78, 0.72)], 26, WHT, 8
+    )  # mitre
+    p.line(X(-0.78, 0.8), X(0.78, 0.8), 19, YEL, n=6, dry=0.05)
+    p.line(X(0, 1.0), X(0, 1.95), 17, RED, n=5, dry=0.05)
+    p.line(X(-0.36, 1.5), X(0.36, 1.5), 17, RED, n=5, dry=0.05)
+    st.things(p, f, 0.45, kit=[_gift, boot, _gift, _starlet, duck])
+
+
+def paint_pantheon(st, p, f, t):
+    arch = _net_curve(st, st.s.arch, f, 60)
+    for x in (34, W - 34):  # columns
+        p.line(x + 0j, x + 1j * arch[0].imag, 66, INK, n=10, dry=0)
+        p.line(x + 0j, x + 1j * arch[0].imag, 54, WHT * 0.9, n=10, dry=0.05)
+        for d in (-14, 0, 14):
+            p.line(x + d + 30j, x + d + 1j * arch[0].imag, 4, BRN, n=8, dry=0.3)
+    for k in range(6, 55, 6):  # coffers of the dome
+        z = arch[k]
+        d = z - (0.5 * W + 0.62j * W)
+        p.stroke([z, z + 0.5 * d / abs(d) * 200], 9, YEL * 0.8, dry=0.2)
+    p.stroke(arch, 40, INK, dry=0)
+    p.stroke(arch, 28, BLU, dry=0.05)
+    st.springs(p, f, "arch", 4, 5, 11, YEL)
+    flat = lambda z: 0.5 * W + 112j + 440 * (z.real + 0.24j * z.imag)
+    rim = np.exp(1j * np.linspace(0, 2 * np.pi, 61))
+    poly(p, flat(rim[:-1]), 26, WHT * 0.88, 7)
+    turn = 0.18  # the Earth turns under the swing
+    past = np.linspace(0, t, int(14 * t) + 2)
+    p.stroke(flat(0.86 * np.cos(2.6 * past) * np.exp(1j * turn * past)), 5, RED, dry=0.05)
+    for k in range(24):  # skittles; the swing knocks them down one after another
+        a = 2 * np.pi * (k + 0.5) / 24
+        z, late = flat(0.97 * np.exp(1j * a)), turn * t - (a % np.pi)
+        lean = np.clip(5 * late, 0, 1) * 1.45 * (1 if np.cos(a) > 0 else -1)
+        tip = z + 40 * np.exp(1j * (np.pi / 2 - lean))
+        p.line(z, tip, 13, INK, n=3, dry=0)
+        p.line(z, tip, 8, [HOT, TUR, ORA][k % 3], n=3, dry=0)
+    st.smears(p, f)
+    st.springs(p, f, "string", 4.8, 9, 11, BRN)
+    q = st.node[0, f]
+    st.hero(
+        p,
+        st.Z(q),
+        1.15 * st.px,
+        0.1 * np.sin(1.7 * t),
+        t,
+        (st.node[st.s.globe, f] - q) / 4,
+        body=True,
+    )
+    for i, n in enumerate(st.s.lamps):
+        _starlet(p, st.Z(st.node[n, f]), 1j, [YEL, ORA, HOT, YEL][i], 0.38 * st.px)
+    st.things(p, f, 0.42, kit=[duck, cat, mug, fish])
+    st.springs(p, f, "cable", 5, 4, 8, WHT)
+    q = st.node[st.s.globe, f]
+    z, r = st.Z(q), 0.68 * st.px
+    u = z - st.Z(st.node[st.s.globe - 1, f])
+    u /= abs(u)
+    poly(p, [z + r * u * np.exp(0.3j), z + 1.6 * r * u, z + r * u * np.exp(-0.3j)], 12, ORA, 5)
+    p.blob(z, r, INK, w=26)
+    p.blob(z, 0.9 * r, YEL, w=24)
+    p.stroke(z + 0.72 * r * np.exp(1j * np.linspace(1.9, 2.9, 8)), 9, WHT, dry=0.1)
+    face(p, z, 0.72 * r, np.angle(u) + np.pi / 2, 0.2 + 0.12 * np.sin(4 * t), 1, st.look(q, f), t)
+    st.formulas(
+        p,
+        t,
+        ((0, 0.23, 0.44, 40), (1, 0.79, 0.44, 36), (2, 0.18, 0.30, 34), (3, 0.83, 0.30, 34)),
+        [YEL, WHT],
+        4.6,
+    )
+
+
+@lru_cache(maxsize=4)
+def _lorenz(shift, n=1500, dt=0.02):
+    """A track on the Lorenz attractor, as points of the picture."""
+    rate = lambda q: np.array(
+        [10 * (q[1] - q[0]), q[0] * (28 - q[2]) - q[1], q[0] * q[1] - 8 / 3 * q[2]]
+    )
+    q, out = np.array([2.0 + shift, 3.0, 16.0]), []
+    for _ in range(n):
+        out.append(complex(q[0], q[2]))
+        a = rate(q)
+        b = rate(q + dt / 2 * a)
+        c = rate(q + dt / 2 * b)
+        q = q + dt / 6 * (a + 2 * b + 2 * c + rate(q + dt * c))
+    z = np.array(out)
+    return W * (0.5 + z.real / 44 + 1j * (0.05 + z.imag / 54))
+
+
+def paint_butterfly(st, p, f, t):
+    now = 3 + int(75 * t)
+    for shift, c in ((0.0, RED), (1e-3, BLU)):  # two nearly equal starts soon part ways
+        z = _lorenz(shift)[:now]
+        p.stroke(z, 3.5, c * 0.75 + 0.25, dry=0.1)
+        p.stroke(z[-70:], 9, c, dry=0.05)
+        bauble(p, z[-1], 17, c, WHT)
+    st.smears(p, f)
+    c = st.Z(st.node[0, f])
+    st.springs(p, f, "string", 5, 5, 11, BRN)
+    for i, (hub, L) in enumerate(st.s.wings):
+        up, h = i < 2, st.Z(st.node[hub, f])
+        z = _body(st, p, L, f, ORA if up else HOT, 28, YEL)
+        n = len(z) - 1
+        root = z[np.argmin(abs(z - c))]
+        for k in range(0, n, n // 8):  # veins
+            p.stroke(curve([root, 0.5 * (h + z[k]), z[k]], 10), 6, INK, dry=0.05)
+        for k in range(0, n, n // 11):
+            o = h + 0.86 * (z[k] - h)
+            if abs(o - root) > 1.1 * st.px:
+                p.blob(o, 9, WHT, w=9)
+        r = (0.62 if up else 0.44) * st.px
+        p.blob(h, r * 1.15, INK, w=18)
+        p.blob(h, r, [TUR, GRN][i // 2], w=18)
+        face(
+            p,
+            h,
+            0.8 * r,
+            0.15 * np.sin(2 * t + i),
+            0.2 + 0.13 * np.sin(4 * t + i),
+            i,
+            st.look(st.node[hub, f], f),
+            t,
+        )
+    p.stroke([c - 60j, c - 250j - 14 * np.sin(2 * t)], 82, INK, dry=0, taper=0.25)
+    p.stroke([c - 60j, c - 242j - 14 * np.sin(2 * t)], 66, BRN, dry=0.1, taper=0.25)
+    for k in range(4):
+        p.line(c - 26 - (130 + 28 * k) * 1j, c + 26 - (130 + 28 * k) * 1j, 7, YEL, n=4)
+    for m in (-1, 1):  # antennae
+        sway = 8 * np.sin(5 * t + m)
+        a = curve([c + 90j + 20 * m, c + 60 * m + 205j, c + (112 * m + sway) + 235j], 12)
+        p.stroke(a, 9, INK, dry=0)
+        bauble(p, a[-1], 14, YEL, WHT)
+    q = st.node[0, f]
+    st.hero(p, c, 1.15 * st.px, 0.1 * np.sin(1.7 * t), t, st.look(q, f))
+    st.things(p, f, 0.4, kit=[_ticket, duck, cat, mug])
+    st.formulas(
+        p,
+        t,
+        ((0, 0.18, 0.95, 38), (1, 0.79, 0.95, 38), (2, 0.18, 0.05, 38), (3, 0.86, 0.05, 38)),
+        [INK],
+        4.6,
+    )
+
+
 PAINTERS = {
+    "pantheon": paint_pantheon,
+    "butterfly": paint_butterfly,
+    "television": paint_television,
+    "panopticon": paint_panopticon,
+    "collage": paint_collage,
+    "duckrabbit": paint_duckrabbit,
+    "ladder": paint_ladder,
+    "new_year": paint_new_year,
+    "april_fish": paint_april_fish,
+    "vyshyvanka": paint_vyshyvanka,
+    "mykolai": paint_mykolai,
+    "clocks": paint_clocks,
+    "coils": paint_coils,
+    "apples": paint_apples,
     "valentine": paint_valentine,
     "pi_day": paint_pi_day,
     "shamrock": paint_shamrock,
@@ -2925,7 +4347,9 @@ class Renderer:
         b = f // BOIL
         p = Paint(1000 + b % 7)
         PAINTERS[self.name](self.stage, p, f, f / self.fps)
-        return self.canvas.varnish(self.canvas.show(p, self.grounds[(b // 2) % 3]))
+        image = self.canvas.varnish(self.canvas.show(p, self.grounds[(b // 2) % 3]))
+        style = STYLES.get(self.name)
+        return style(image, f, self.fps, self.stage) if style else image
 
 
 def render(name, scene, result, path, person=None, hat=False, fps=24, frames=None):

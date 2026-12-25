@@ -14,8 +14,9 @@ on:
 jobs:
   post:
     runs-on: ubuntu-latest
-    # Up to 40 min of integration, plus rendering and bounded upload retries.
-    timeout-minutes: 90
+    # Up to 40 min of integration, plus rendering and bounded upload retries,
+    # twice when two people share a birthday.
+    timeout-minutes: 180
     env:
       MPLBACKEND: Agg
       OPENBLAS_NUM_THREADS: "1"
