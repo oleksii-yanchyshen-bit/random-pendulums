@@ -31,7 +31,7 @@ and a legend; it also takes over by itself if the paper drawing fails.
 
 ## Birthdays and holidays
 
-On some days a hand-painted scene replaces the random one (`occasions.py`):
+On some days a hand-painted scene is posted as well, before the random one (`occasions.py`):
 
 - Birthdays of 144 people: scientists and mathematicians, philosophers and artists. A
   painted portrait inside one of 13 elastic scenes (`strings`, `knot`, `stars`, `ufo`,
@@ -211,8 +211,9 @@ python generate_pendulum_simulation.py --date 2027-06-16 --no-post -V -o susskin
 python generate_pendulum_simulation.py --person vafa --scene ufo --no-post -V -o vafa.mp4
 ```
 
-`--no-occasions` ignores the calendar. On a listed day `--seed` alone selects a
-painted scene, so repeat old posts with the `scene=` from their caption.
+The first command writes the day's painted scene to `susskind.mp4` and the ordinary post
+to `susskind.2.mp4`. `--no-occasions` ignores the calendar and leaves only the ordinary
+post. Repeat old posts with the `scene=` and `seed=` from their caption.
 Painted videos are 1080 x 1080 and need ffmpeg.
 
 If someone in the list passes away, fill in `died` in `occasions.py`: the

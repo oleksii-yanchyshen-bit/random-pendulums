@@ -1,7 +1,7 @@
 name: Daily pendulum
 
 # Posts a fresh randomized pendulum or elastic-network animation to the
-# Telegram channel once per day.
+# Telegram channel once per day, after the painted ones on special days.
 
 on:
   schedule:
@@ -15,7 +15,7 @@ jobs:
   post:
     runs-on: ubuntu-latest
     # Up to 40 min of integration, plus rendering and bounded upload retries,
-    # twice when two people share a birthday.
+    # for each post: three when two people share a birthday.
     timeout-minutes: 180
     env:
       MPLBACKEND: Agg

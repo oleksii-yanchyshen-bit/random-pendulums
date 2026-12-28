@@ -241,6 +241,7 @@ class DailyChoiceTests(unittest.TestCase):
 
         def network(*a, **k):
             calls["network"] = k
+            calls.setdefault("ordinary", []).append(k["save_path"])
             return None, None, "test.mp4"
 
         with patch.dict(os.environ, {"TG_TOKEN": "", "TG_CHANNEL": ""}), \
@@ -346,16 +347,41 @@ class DailyChoiceTests(unittest.TestCase):
             self.assertEqual((one, two), ("nambu", "deleuze"))
             self.assertNotEqual(first, second)
 
-    def test_both_are_sent_even_if_the_first_fails(self):
+    def test_all_are_sent_even_if_the_first_fails(self):
         with patch.dict(os.environ, {"TG_TOKEN": "t", "TG_CHANNEL": "c"}), \
              patch.object(gen, "simulate_network", return_value={}), \
              patch.object(gen, "render_painted", side_effect=lambda *a, **k: a[3]), \
-             patch.object(gen, "post_to_telegram", side_effect=[RuntimeError("down"), None]) as post, \
+             patch.object(gen, "animate_network", side_effect=lambda *a, **k: (None, None, k["save_path"])), \
+             patch.object(gen, "post_to_telegram", side_effect=[RuntimeError("down"), None, None]) as post, \
              self.assertLogs("pendulum-bot", "INFO"):
             self.assertEqual(gen.main(["--seed", "3", "--look", "classic", "-o", "test.mp4", "--date", "2027-10-15"]), 2)
-        self.assertEqual([c.args[2] for c in post.call_args_list], ["test.mp4", "test.2.mp4"])
+        self.assertEqual([c.args[2] for c in post.call_args_list], ["test.mp4", "test.2.mp4", "test.3.mp4"])
         self.assertIn("Foucault", post.call_args_list[0].args[3])
         self.assertIn("Nietzsche", post.call_args_list[1].args[3])
+
+    def test_special_days_have_an_ordinary_post_too(self):
+        for day, painted in (("2027-06-16", 1), ("2027-07-18", 2), ("2027-10-31", 2), ("2027-01-10", 1),
+                             ("2026-12-31", 1), ("2027-03-02", 0)):
+            with self.subTest(day=day):
+                calls, log = self.run_main("--date", day)
+                name = f"test.{painted + 1}.mp4" if painted else "test.mp4"
+                self.assertEqual((len(calls.get("posts", [])), calls["ordinary"]), (painted, [name]))
+                _, alone = self.run_main("--date", day, "--no-occasions")
+                self.assertEqual(log.split("Post caption:")[-1].split("INFO")[0],
+                                 alone.split("Post caption:")[-1].split("INFO")[0])
+
+    def test_an_asked_for_post_comes_alone(self):
+        for args in (("--person", "kuhn"), ("--scene", "duckrabbit")):
+            self.assertNotIn("network", self.run_main("--date", "2027-07-18", *args)[0])
+
+    def test_a_crashed_painting_leaves_the_ordinary_post(self):
+        with patch.dict(os.environ, {"TG_TOKEN": "", "TG_CHANNEL": ""}), \
+             patch.object(gen, "simulate_network", return_value={}), \
+             patch.object(gen, "render_painted", side_effect=RuntimeError("no paint")), \
+             patch.object(gen, "animate_network", return_value=(None, None, "test.2.mp4")) as network, \
+             self.assertLogs("pendulum-bot", "ERROR"):
+            self.assertEqual(gen.main(["--seed", "3", "--look", "classic", "-o", "test.mp4", "--date", "2027-06-16"]), 1)
+        network.assert_called_once()
 
     def test_signature_scene_without_a_person_shows_its_owner(self):
         calls, _ = self.run_main("--date", "2027-03-02", "--scene", "television")

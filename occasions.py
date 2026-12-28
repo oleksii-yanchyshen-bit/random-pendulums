@@ -1,9 +1,9 @@
-"""Days on which the bot posts a painted scene instead of a random network.
+"""Days on which the bot posts a painted scene before the ordinary random network.
 
 Birthdays of physicists, mathematicians, philosophers and artists get a portrait, twelve festivals have a scene of
 their own, themed days (``DAYS``) borrow a scene that suits them, and 24 December -
 7 January gets a holiday scene. A Sunday with nothing else on it is a small holiday
-too. All other days are ordinary. To add a person: an entry here, a
+too. The ordinary post comes out every day. To add a person: an entry here, a
 look and a character in ``portraits/`` and formulas in ``scenes/formulas.py``.
 If someone listed here passes away, fill in ``died``: the greeting and the
 party hat then turn into a quiet "born on this day", without cake or pentagrams.

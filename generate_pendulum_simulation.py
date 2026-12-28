@@ -21,7 +21,7 @@ often around a hole) come up too. The older rings of spring-coupled pendulums
 
 Some days are special (see occasions.py): on birthdays of scientists,
 philosophers and artists, on festivals, themed days and Sundays, and from 24 December
-to 7 January a painted scene replaces the random one.
+to 7 January a painted scene is posted first and the random one follows it.
 Without Telegram credentials, the script just writes an MP4 to disk.
 --no-post always keeps the result local, even with credentials set.
 
@@ -695,12 +695,20 @@ def main(argv=None) -> int:
         occasions.sort(key=lambda o: args.scene != o.scene)
         occasions = occasions[:1]
     base, ext = os.path.splitext(args.output or f"pendulum_{int(time.time())}.mp4")
+    posts: list[Optional[Occasion]] = list(occasions)
+    if not posts or (args.scene == "random" and not args.person):
+        posts.append(None)                   # every day has an ordinary post, special days too
     code = 0
     # Scenes that the day has already settled, so that a drawn one differs from them.
     used = {o.scene for o in occasions if o.scene}
-    for i, occasion in enumerate(occasions or [None]):
-        # A failed post must not take the day's other one with it.
-        code = max(code, make_post(args, occasion, f"{base}.{i + 1}{ext}" if i else base + ext, used))
+    for i, occasion in enumerate(posts):
+        # A failed post must not take the day's other ones with it.
+        try:
+            failed = make_post(args, occasion, f"{base}.{i + 1}{ext}" if i else base + ext, used)
+        except Exception:
+            logging.getLogger("pendulum-bot").exception("Post %d of %d failed", i + 1, len(posts))
+            failed = 1
+        code = max(code, failed)
     return code
 
 
