@@ -33,62 +33,95 @@ and a legend; it also takes over by itself if the paper drawing fails.
 
 On some days a hand-painted scene replaces the random one (`occasions.py`):
 
-- Birthdays of 80 people: scientists and mathematicians, philosophers and artists. A
+- Birthdays of 144 people: scientists and mathematicians, philosophers and artists. A
   painted portrait inside one of 13 elastic scenes (`strings`, `knot`, `stars`, `ufo`,
   `octopus`, `wormhole`, `branes`, `rose`, `balloon`, `stave`, `clocks`, `coils`,
   `apples`), or in a scene made for that person alone.
 - Twelve festivals, each with a scene of its own (second table).
-- Twelve themed days that borrow a scene (third table).
+- Thirteen themed days that borrow a scene (third table). Two of them belong to
+  Byung-Chul Han, whose day of birth is not public.
 - Every Sunday with nothing else on it, without a portrait. 21 scenes take turns; five
   exist only for Sundays: `hammock`, `varenyky`, `laundry`, `bosch` and `horndeski`.
 - 24 December to 7 January: one of `tree`, `garland`, `sleigh`, `dance`, `puppet`.
 
 | Date | Person | Date | Person |
 | --- | --- | --- | --- |
-| 8 Jan | Stephen Hawking | 15 Jul | Jacques Derrida |
-| 9 Jan | Simone de Beauvoir | 18 Jul | Robert Hooke |
-| 12 Jan | Maria Prymachenko | 18 Jul | Thomas Kuhn |
-| 13 Jan | Paul Feyerabend | 27 Jul | Jean Baudrillard |
-| 18 Jan | Yoichiro Nambu | 28 Jul | Karl Popper |
-| 18 Jan | Gilles Deleuze | 30 Jul | Andrew Strominger |
-| 25 Jan | Joseph-Louis Lagrange | 1 Aug | Cumrun Vafa |
-| 9 Feb | Brian Greene | 4 Aug | William Rowan Hamilton |
-| 15 Feb | Galileo Galilei | 8 Aug | Paul Dirac |
-| 19 Feb | David Gross | 8 Aug | Roger Penrose |
-| 20 Feb | Ludwig Boltzmann | 12 Aug | Erwin Schrödinger |
-| 22 Feb | Arthur Schopenhauer | 21 Aug | Mykola Bogolyubov |
-| 23 Feb | Kazymyr Malevych | 26 Aug | Edward Witten |
-| 4 Mar | George Gamow | 7 Sep | Gabriele Veneziano |
-| 7 Mar | Piet Mondrian | 10 Sep | Juan Maldacena |
-| 14 Mar | Albert Einstein | 18 Sep | Léon Foucault |
-| 23 Mar | Emmy Noether | 22 Sep | Nathan Seiberg |
-| 30 Mar | Stefan Banach | 24 Sep | Mykhailo Ostrohradsky |
-| 30 Mar | Vincent van Gogh | 27 Sep | Alexander Polyakov |
-| 14 Apr | Christiaan Huygens | 4 Oct | Richard Rorty |
-| 15 Apr | Leonhard Euler | 7 Oct | Niels Bohr |
-| 22 Apr | Immanuel Kant | 14 Oct | Hannah Arendt |
+| 8 Jan | Stephen Hawking | 28 Jun | Maria Goeppert Mayer |
+| 9 Jan | Simone de Beauvoir | 1 Jul | Gottfried Wilhelm Leibniz |
+| 12 Jan | Maria Prymachenko | 5 Jul | Gerard 't Hooft |
+| 12 Jan | Emmanuel Levinas | 6 Jul | Frida Kahlo |
+| 13 Jan | Paul Feyerabend | 9 Jul | John Archibald Wheeler |
+| 18 Jan | Yoichiro Nambu | 14 Jul | Gustav Klimt |
+| 18 Jan | Gilles Deleuze | 15 Jul | Jacques Derrida |
+| 23 Jan | Hideki Yukawa | 15 Jul | Walter Benjamin |
+| 23 Jan | David Hilbert | 18 Jul | Robert Hooke |
+| 25 Jan | Joseph-Louis Lagrange | 18 Jul | Thomas Kuhn |
+| 29 Jan | Abdus Salam | 21 Jul | Marshall McLuhan |
+| 3 Feb | Simone Weil | 27 Jul | Jean Baudrillard |
+| 9 Feb | Brian Greene | 28 Jul | Karl Popper |
+| 15 Feb | Galileo Galilei | 28 Jul | John Stewart Bell |
+| 19 Feb | David Gross | 30 Jul | Andrew Strominger |
+| 20 Feb | Ludwig Boltzmann | 1 Aug | Cumrun Vafa |
+| 22 Feb | Arthur Schopenhauer | 4 Aug | William Rowan Hamilton |
+| 23 Feb | Kazymyr Malevych | 5 Aug | Niels Henrik Abel |
+| 3 Mar | Georg Cantor | 8 Aug | Paul Dirac |
+| 4 Mar | George Gamow | 8 Aug | Roger Penrose |
+| 7 Mar | Piet Mondrian | 12 Aug | Erwin Schrödinger |
+| 14 Mar | Albert Einstein | 21 Aug | Mykola Bogolyubov |
+| 14 Mar | Maurice Merleau-Ponty | 21 Aug | Augustin-Louis Cauchy |
+| 21 Mar | Joseph Fourier | 26 Aug | Edward Witten |
+| 21 Mar | Slavoj Žižek | 27 Aug | Georg Wilhelm Friedrich Hegel |
+| 23 Mar | Emmy Noether | 6 Sep | Donna Haraway |
+| 23 Mar | Pierre-Simon Laplace | 7 Sep | Gabriele Veneziano |
+| 26 Mar | Paul Erdős | 10 Sep | Juan Maldacena |
+| 28 Mar | Alexander Grothendieck | 11 Sep | Theodor W. Adorno |
+| 30 Mar | Stefan Banach | 15 Sep | Murray Gell-Mann |
+| 30 Mar | Vincent van Gogh | 17 Sep | Bernhard Riemann |
+| 31 Mar | René Descartes | 18 Sep | Léon Foucault |
+| 1 Apr | Bernard Stiegler | 22 Sep | Nathan Seiberg |
+| 8 Apr | Edmund Husserl | 24 Sep | Mykhailo Ostrohradsky |
+| 9 Apr | Élie Cartan | 26 Sep | Martin Heidegger |
+| 13 Apr | Stanisław Ulam | 27 Sep | Alexander Polyakov |
+| 13 Apr | Jacques Lacan | 29 Sep | Enrico Fermi |
+| 14 Apr | Christiaan Huygens | 2 Oct | Gilbert Simondon |
+| 15 Apr | Leonhard Euler | 4 Oct | Richard Rorty |
+| 22 Apr | Immanuel Kant | 7 Oct | Niels Bohr |
+| 22 Apr | Michael Atiyah | 14 Oct | Hannah Arendt |
 | 23 Apr | Max Planck | 15 Oct | Michel Foucault |
-| 26 Apr | Ludwig Wittgenstein | 15 Oct | Friedrich Nietzsche |
-| 29 Apr | Henri Poincaré | 19 Oct | Subrahmanyan Chandrasekhar |
-| 30 Apr | Carl Friedrich Gauss | 31 Oct | Katsushika Hokusai |
-| 5 May | Søren Kierkegaard | 7 Nov | Marie Skłodowska-Curie |
-| 7 May | David Hume | 7 Nov | Albert Camus |
-| 11 May | Richard Feynman | 9 Nov | Imre Lakatos |
-| 11 May | Salvador Dalí | 22 Nov | John Schwarz |
-| 16 May | Joseph Polchinski | 24 Nov | Baruch Spinoza |
-| 22 May | Michael Green | 3 Dec | Hryhorii Skovoroda |
-| 23 May | Edward Lorenz | 5 Dec | Werner Heisenberg |
-| 6 Jun | Aleksandr Lyapunov | 10 Dec | Ada Lovelace |
-| 13 Jun | James Clerk Maxwell | 16 Dec | Wassily Kandinsky |
-| 16 Jun | Leonard Susskind | 22 Dec | Srinivasa Ramanujan |
-| 22 Jun | Bruno Latour | 22 Dec | Jean-Michel Basquiat |
-| 23 Jun | Alan Turing | 25 Dec | Isaac Newton |
-| 6 Jul | Frida Kahlo | 27 Dec | Johannes Kepler |
-| 14 Jul | Gustav Klimt | 28 Dec | John von Neumann |
+| 25 Apr | Wolfgang Pauli | 15 Oct | Friedrich Nietzsche |
+| 25 Apr | Felix Klein | 18 Oct | Henri Bergson |
+| 26 Apr | Ludwig Wittgenstein | 19 Oct | Subrahmanyan Chandrasekhar |
+| 28 Apr | Kurt Gödel | 25 Oct | Évariste Galois |
+| 28 Apr | Heorhii Voronyi | 30 Oct | William Thurston |
+| 29 Apr | Henri Poincaré | 31 Oct | Katsushika Hokusai |
+| 30 Apr | Carl Friedrich Gauss | 7 Nov | Marie Skłodowska-Curie |
+| 30 Apr | Félix Guattari | 7 Nov | Albert Camus |
+| 3 May | Steven Weinberg | 8 Nov | Gottlob Frege |
+| 5 May | Søren Kierkegaard | 9 Nov | Imre Lakatos |
+| 7 May | David Hume | 9 Nov | Hermann Weyl |
+| 11 May | Richard Feynman | 11 Nov | Hugh Everett III |
+| 11 May | Salvador Dalí | 12 Nov | Roland Barthes |
+| 12 May | Maryam Mirzakhani | 20 Nov | Benoit Mandelbrot |
+| 16 May | Joseph Polchinski | 22 Nov | John Schwarz |
+| 18 May | Bertrand Russell | 24 Nov | Baruch Spinoza |
+| 22 May | Michael Green | 2 Dec | Maryna Viazovska |
+| 23 May | Edward Lorenz | 3 Dec | Hryhorii Skovoroda |
+| 29 May | Peter Higgs | 5 Dec | Werner Heisenberg |
+| 1 Jun | Kip Thorne | 10 Dec | Ada Lovelace |
+| 6 Jun | Aleksandr Lyapunov | 10 Dec | Carl Gustav Jacob Jacobi |
+| 13 Jun | James Clerk Maxwell | 15 Dec | Freeman Dyson |
+| 13 Jun | John Forbes Nash Jr. | 16 Dec | Wassily Kandinsky |
+| 16 Jun | Leonard Susskind | 17 Dec | Sophus Lie |
+| 18 Jun | Jürgen Habermas | 22 Dec | Srinivasa Ramanujan |
+| 19 Jun | Blaise Pascal | 22 Dec | Jean-Michel Basquiat |
+| 21 Jun | Jean-Paul Sartre | 25 Dec | Isaac Newton |
+| 22 Jun | Bruno Latour | 26 Dec | John Horton Conway |
+| 22 Jun | Hermann Minkowski | 27 Dec | Johannes Kepler |
+| 23 Jun | Alan Turing | 28 Dec | John von Neumann |
 
 People born on the same day get a post each, and so does a festival that falls on a
-birthday. Newton and Hooke are listed by the calendar then used in England. No
-portrait of Hooke survives, so his follows written descriptions.
+birthday. Newton and Hooke are listed by the calendar then used in England, Leibniz
+by ours. No portrait of Hooke survives, so his follows written descriptions.
 
 | Date | Festival | Scene |
 | --- | --- | --- |
@@ -109,8 +142,9 @@ When Easter meets another festival, Easter wins.
 
 | Date | Themed day | Scene |
 | --- | --- | --- |
-| 21 Mar | World Puppetry Day | `puppet` |
-| Last Sundays of March and October | The clocks change | `clocks` |
+| Friday, 13 to 19 March | World Sleep Day | `hammock` with Byung-Chul Han |
+| Last Sunday of March | The clocks go forward | `clocks` |
+| Last Sunday of October | The clocks go back | `clocks` with Byung-Chul Han |
 | 29 Apr | International Dance Day | `dance` |
 | 21 Jun | Fête de la Musique | `stave` |
 | 2 Jul | World UFO Day | `ufo` |
@@ -129,8 +163,8 @@ time a birthday scene is taken from the person's own subject instead (`THEMES` i
 Witten. Some people always get the scene made for them (`SIGNATURE`): Newton
 `apples`, Huygens `clocks`, Hooke `coils`, Léon Foucault `pantheon` with his
 pendulum, Lorenz `butterfly` with two tracks on his attractor that start 0.001
-apart, and five philosophers in a style of their own (`styles.py`): Foucault
-`panopticon` under a searchlight, Baudrillard `television`, Feyerabend `collage`,
+apart, and four philosophers in a style of their own (`styles.py`): Foucault
+`panopticon` under a searchlight, Feyerabend `collage`,
 Kuhn `duckrabbit` with a change of paradigm halfway, Wittgenstein `ladder` as a
 blueprint. Skovoroda has a `fountain` that fills vessels of every size.
 
@@ -152,10 +186,19 @@ springs, pendulums and faces of their own:
 | `basquiat` | Oil stick over torn blocks of acrylic, crossed-out formulas |
 | `horndeski` | Swirling landscape, poured enamel, a frame with a score and a Lagrangian |
 
-Von Neumann has `armageddon` (`phosphor.py`): a beam on the phosphor screen of a cold
-war computer draws his dream of a first strike on Moscow, and his minimax theorem for
-299 bombs against 5. The payoffs are invented; the numbers of bombs are the estimates
-for 1950.
+Nine thinkers have scenes in techniques of their own too (`thinkers.py`, `phosphor.py`, `hyperreal.py`):
+
+| Scene | Person | Manner |
+| --- | --- | --- |
+| `life` | Conway | Pixel art: his Game of Life runs on an elastic cloth |
+| `voronoi` | Voronyi | Stained glass, its panes are the cells of the moving masses |
+| `fractal` | Mandelbrot | Psychedelic poster: a double pendulum picks the Julia set |
+| `string_figure` | Haraway | Linocut: threads between the fingers of two hands |
+| `spheres` | Viazovska | Pointillism: tightly packed balls on springs |
+| `exclusion` | Pauli | Comic strip: two of him cannot share one chair |
+| `armageddon` | Von Neumann | Phosphor screen of a cold war computer: his dream of a first strike on Moscow |
+| `rhizome` | Guattari | Four-colour ballpoint in an exercise book: a net of desiring machines, no formulas |
+| `television` | Baudrillard | Hyperrealism: his portrait moves behind the sets on the same springs, every set copies the one before |
 
 Bosch's birthday is unknown, and Horndeski's is not confirmed well enough, so these
 two only appear on Sundays.
@@ -246,18 +289,33 @@ Run the numerical and failure-recovery regression tests with:
 MPLBACKEND=Agg python -m unittest discover -s tests -v
 ```
 
+or on all processors at once, as GitHub does:
+
+```bash
+MPLBACKEND=Agg OPENBLAS_NUM_THREADS=1 python tests/parallel.py
+```
+
 ## What's in here
 
 - `generate_pendulum_simulation.py` — main script
 - `pendulum_system.py` — the simulator
 - `elastic_scenes.py` — shared elastic ring, mesh, net and trampoline builders
 - `occasions.py` — the calendar of birthdays and holidays
-- `painted_scenes.py` — motion and drawing of the painted scenes
-- `styles.py` — television, blueprint, collage and other whole-picture styles
+- `scenes/` — the painted scenes, motion and drawing side by side: `birthdays.py`, `winter.py`,
+  `festivals.py`, `signature.py`, `sundays.py`; `techniques.py` has the motion of those drawn elsewhere,
+  `formulas.py` the formulas of every person
+- `painted_scenes.py` — the list of all painted scenes, their renderer and the video encoder
+- `styles.py` — blueprint, collage and other whole-picture styles
 - `paper_look.py` — the ordinary scenes drawn on white paper
 - `artists.py` — scenes in the techniques of particular artists
+- `thinkers.py` — seven thinkers in techniques made for them
 - `phosphor.py` — von Neumann's dream drawn by a beam on a phosphor screen
-- `portraits.py` — painted portraits, `painting.py` — brush strokes and small objects
+- `hyperreal.py` — Baudrillard and his television sets as a hyperrealist painting
+- `still_life.py` — the modelled things in it: sets, microphone, cup, ashtray, ball, springs
+- `assets/` — his portrait, drawn by a program stroke by stroke; a photograph was only looked at
+- `portraits/` — painted portraits: people in `physicists.py`, `mathematicians.py`, `philosophers.py`
+  and `painters.py`, the drawing in `head.py`, `face.py`, `hair.py`, `wear.py` and `witten.py`
+- `painting.py` — brush strokes and small objects
 - `elastic_previews.py` — local previews of the original three elastic examples
 - `pendulum_mesh_previews.py` — local previews of a mesh hung from two pendulums
   (experimental, not posted)

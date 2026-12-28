@@ -10,7 +10,8 @@ import numpy as np
 
 import generate_pendulum_simulation as gen
 from artists import ARTISTS
-from phosphor import PHOSPHOR_SCENES
+from hyperreal import HYPERREAL
+from thinkers import THINKERS, life_steps
 from portraits import CHARACTER, LOOKS
 from occasions import (DAYS, FESTIVALS, PEOPLE, SHARED, SIGNATURE, SUNDAYS, THEMES, Occasion, greeting, occasions_for,
                        orthodox_easter, vyshyvanka_day)
@@ -35,6 +36,9 @@ def occasion_for(day):
 class CalendarTests(unittest.TestCase):
     def test_birthdays(self):
         for key, person in PEOPLE.items():
+            if person.born is None:          # not public: a themed day instead
+                self.assertIn(key, {d.person for d in DAYS.values()})
+                continue
             with self.subTest(person=key):
                 for year in (2027, 2028):
                     self.assertIn(Occasion("birthday", key, SHARED.get(key)),
@@ -43,10 +47,20 @@ class CalendarTests(unittest.TestCase):
         self.assertEqual(occasion_for(date(2027, 8, 26)).person, "witten")
 
     def test_people_who_share_a_day_both_get_it(self):
-        for (month, day), pair in {(1, 18): ("nambu", "deleuze"), (7, 18): ("hooke", "kuhn"),
-                                   (10, 15): ("foucault", "nietzsche"), (3, 30): ("banach", "vangogh"),
-                                   (5, 11): ("feynman", "dali"), (8, 8): ("dirac", "penrose"),
-                                   (11, 7): ("curie", "camus"), (12, 22): ("ramanujan", "basquiat")}.items():
+        for (month, day), pair in {
+                (1, 12): ("prymachenko", "levinas"), (1, 18): ("nambu", "deleuze"),
+                (1, 23): ("yukawa", "hilbert"), (3, 21): ("fourier", "zizek"),
+                (3, 23): ("noether", "laplace"), (3, 30): ("banach", "vangogh"),
+                (4, 13): ("ulam", "lacan"), (4, 22): ("kant", "atiyah"),
+                (4, 25): ("pauli", "klein"), (4, 28): ("godel", "voronoi"), (4, 30): ("gauss", "guattari"),
+                (5, 11): ("feynman", "dali"), (6, 13): ("maxwell", "nash"),
+                (6, 22): ("latour", "minkowski"), (7, 15): ("derrida", "benjamin"),
+                (7, 18): ("hooke", "kuhn"), (7, 28): ("popper", "bell"),
+                (8, 8): ("dirac", "penrose"), (8, 21): ("bogolyubov", "cauchy"),
+                (10, 15): ("foucault", "nietzsche"), (11, 7): ("curie", "camus"),
+                (11, 9): ("lakatos", "weyl"), (12, 10): ("lovelace", "jacobi"),
+                (12, 22): ("ramanujan", "basquiat"),
+        }.items():
             for year in (2027, 2028):
                 self.assertEqual([o.person for o in occasions_for(date(year, month, day))], list(pair))
 
@@ -56,24 +70,28 @@ class CalendarTests(unittest.TestCase):
             self.assertEqual(occasions_for(day), [Occasion("birthday", person), Occasion("festival", festival=festival)])
         for year in range(2026, 2060):
             for n in range(365):
-                found = occasions_for(date(year, 1, 1) + timedelta(n))
-                self.assertLessEqual(len(found), 2)
+                day = date(year, 1, 1) + timedelta(n)
+                found = occasions_for(day)
+                # Now and then Easter falls on a day that two people already share.
+                easter = Occasion("festival", festival="pysanka") in found
+                self.assertLessEqual(len(found), 3 if easter else 2)
                 self.assertEqual(len(set(found)), len(found))
-        self.assertEqual(len(occasions_for(date(2027, 3, 14))), 1)   # Einstein is in the pie
+        self.assertEqual(occasions_for(date(2027, 3, 14)),   # Einstein is in the pie
+                         [Occasion("birthday", "einstein", "pi_day"), Occasion("birthday", "merleau")])
 
     def test_a_year_has_all_birthdays_and_two_holiday_weeks(self):
         days = [occasion_for(date(2027, 1, 1) + timedelta(n)) for n in range(365)]
         self.assertEqual(sum(o is not None and o.kind == "birthday" for o in days),
-                         len({(p.born.month, p.born.day) for p in PEOPLE.values()}))
-        self.assertEqual(sum(o is not None and o.kind == "holiday" for o in days), 11)   # minus New Year, Newton, Kepler and von Neumann
+                         len({(p.born.month, p.born.day) for p in PEOPLE.values() if p.born}))
+        self.assertEqual(sum(o is not None and o.kind == "holiday" for o in days), 10)   # minus New Year and four birthdays
         self.assertEqual([o.festival for o in days if o and o.kind == "festival"],
-                         ["new_year", "valentine", "shamrock", "april_fish", "cosmos", "pysanka", "vyshyvanka",
-                          "sunflower", "mykolai"])   # Einstein, Turing and Hokusai come first on theirs
-        self.assertEqual(sum(o is not None for o in days), 135)
+                         ["new_year", "valentine", "shamrock", "cosmos", "pysanka", "vyshyvanka",
+                          "sunflower", "mykolai"])   # Einstein, Stiegler, Turing and Hokusai come first on theirs
+        self.assertEqual(sum(o is not None for o in days), 175)
 
     def test_themed_days(self):
-        for day, name in ((date(2027, 3, 28), "spring_forward"), (date(2026, 10, 25), "fall_back"),
-                          (date(2027, 3, 21), "puppetry"), (date(2027, 8, 13), "friday_13"),
+        for day, name in ((date(2026, 3, 29), "spring_forward"), (date(2028, 10, 29), "fall_back"),
+                          (date(2027, 8, 13), "friday_13"), (date(2027, 3, 19), "sleep_day"),
                           (date(2027, 11, 25), "relativity"), (date(2027, 12, 14), "quantum")):
             occasion = Occasion("day", DAYS[name].person, name)
             self.assertEqual(occasions_for(day), [occasion])
@@ -125,11 +143,12 @@ class CalendarTests(unittest.TestCase):
             self.assertEqual(found and found.kind, kind)
 
     def test_greetings(self):
-        text = {k: greeting(Occasion("birthday", k), k) for k in PEOPLE}
+        text = {k: greeting(Occasion("birthday", k), k) for k, p in PEOPLE.items() if p.born}
         self.assertIn("Happy birthday, Leonard Susskind!\nBorn 16 June 1940.", text["susskind"])
         self.assertIn("Born on this day: Joseph Polchinski (1954–2018)", text["polchinski"])
         for key, person in PEOPLE.items():
-            self.assertEqual("Happy birthday" in text[key], person.died is None)
+            if person.born:
+                self.assertEqual("Happy birthday" in text[key], person.died is None)
 
     def test_everybody_can_be_painted(self):
         self.assertEqual(set(PEOPLE), set(PORTRAITS))
@@ -146,15 +165,25 @@ class CalendarTests(unittest.TestCase):
 
 class PaintedSceneTests(unittest.TestCase):
     def test_every_scene_has_a_painter_and_a_ground(self):
-        self.assertEqual(set(PAINTED_SCENES), set(PAINTERS) | set(ARTISTS) | set(PHOSPHOR_SCENES))
-        self.assertEqual(set(PAINTED_SCENES), set(GROUNDS) | set(ARTISTS) | set(PHOSPHOR_SCENES))
-        self.assertFalse(set(ARTISTS) & (set(PAINTERS) | set(GROUNDS)))   # artists share nothing with the house style
+        self.assertEqual(set(PAINTED_SCENES), set(PAINTERS) | set(ARTISTS) | set(THINKERS) | set(HYPERREAL))
+        self.assertEqual(set(PAINTED_SCENES), set(GROUNDS) | set(ARTISTS) | set(THINKERS) | set(HYPERREAL))
+        self.assertFalse(set(ARTISTS) & set(THINKERS))
+        self.assertFalse((set(ARTISTS) | set(THINKERS) | set(HYPERREAL)) & (set(PAINTERS) | set(GROUNDS)))   # artists share nothing with the house style
 
     def test_artists_are_portrayed_in_their_own_scenes(self):
         for person, scene in SIGNATURE.items():
             if scene in ARTISTS:
                 self.assertEqual(person, {"starry": "vangogh"}.get(scene, scene))
         self.assertEqual(set(ARTISTS) - set(SIGNATURE.values()), {"bosch", "horndeski"})   # Sundays only
+        self.assertLessEqual({*THINKERS, *HYPERREAL}, set(SIGNATURE.values()))
+
+    def test_life_follows_the_rules(self):
+        board = np.zeros((8, 8), bool)
+        board[3, 2:5] = True                                       # a blinker
+        ages = life_steps(board, 3)
+        self.assertEqual(set(zip(*map(tuple, np.nonzero(ages[1])))), {(2, 3), (3, 3), (4, 3)})
+        np.testing.assert_array_equal(ages[2] > 0, board)
+        self.assertEqual(ages[2][3, 3], 3)                         # the middle one never died
 
     def test_every_face_is_its_own(self):
         self.assertEqual(set(CHARACTER), set(LOOKS) - {"witten"})
@@ -282,6 +311,11 @@ class DailyChoiceTests(unittest.TestCase):
                          ("wormhole", "einstein", False))
         self.assertIn("1915", log)
 
+    def test_han_sleeps_in_the_hammock(self):
+        calls, log = self.run_main("--date", "2027-03-19")
+        self.assertEqual((calls["painted"][0], calls["painted"][1]["person"]), ("hammock", "han"))
+        self.assertIn("The Burnout Society", log)
+
     def test_birthday_differs_from_the_themed_day(self):
         for seed in range(30):                           # 13 May 2033 is a Friday
             with patch.dict(PEOPLE, {"witten": PEOPLE["witten"].__class__("W", date(1951, 5, 13), "")}):
@@ -292,7 +326,7 @@ class DailyChoiceTests(unittest.TestCase):
 
     def test_einstein_shares_pi_day(self):
         calls, log = self.run_main("--date", "2027-03-14")
-        self.assertEqual((calls["painted"][0], calls["painted"][1]["person"]), ("pi_day", "einstein"))
+        self.assertEqual([(scene, person) for scene, person, _ in calls["posts"]][0], ("pi_day", "einstein"))
         self.assertIn("Albert Einstein (1879–1955)", log)
         self.assertIn("Happy Pi Day", log)
 
@@ -324,11 +358,11 @@ class DailyChoiceTests(unittest.TestCase):
         self.assertIn("Nietzsche", post.call_args_list[1].args[3])
 
     def test_signature_scene_without_a_person_shows_its_owner(self):
-        calls, _ = self.run_main("--date", "2027-03-03", "--scene", "television")
+        calls, _ = self.run_main("--date", "2027-03-02", "--scene", "television")
         self.assertEqual(calls["painted"][1]["person"], "baudrillard")
 
     def test_ordinary_days_keep_their_seeds(self):
-        calls, ordinary = self.run_main("--date", "2027-03-03")
+        calls, ordinary = self.run_main("--date", "2027-03-02")
         self.assertIn("network", calls)
         self.assertFalse(calls["greeted"])
         _, ignored = self.run_main("--date", "2027-06-16", "--no-occasions")

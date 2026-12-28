@@ -671,7 +671,7 @@ def parse_args(argv=None) -> argparse.Namespace:
         p.error("--n-frames must be at least 2")
     if args.max_links < 0 or args.attempt_timeout < 0:
         p.error("--max-links and --attempt-timeout must be non-negative")
-    portraits = (*BIRTHDAY_SCENES, *SIGNATURE_SCENES, "pi_day")
+    portraits = (*BIRTHDAY_SCENES, *SIGNATURE_SCENES, "pi_day", "hammock")
     if args.person and args.scene not in ("random", *portraits):
         p.error("--person needs a birthday scene: " + ", ".join(portraits))
     if not args.no_post and bool(args.token) != bool(args.channel):
@@ -759,7 +759,7 @@ def make_post(args, occasion: Optional[Occasion], out_path: str, used: set) -> i
         person = args.person or (occasion.person if occasion else owner)
         if args.scene != "random":
             person = person or owner
-    elif scene == "pi_day":                  # Einstein's birthday
+    elif scene in ("pi_day", "hammock"):     # Einstein's birthday; whoever sleeps in the hammock
         person = args.person or (occasion and occasion.person)
     log.info("Scene: %s%s", scene, f" ({person})" if person else "")
 

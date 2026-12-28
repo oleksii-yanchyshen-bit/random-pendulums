@@ -1,10 +1,10 @@
 """Days on which the bot posts a painted scene instead of a random network.
 
-Birthdays of physicists and philosophers get a portrait, twelve festivals have a scene of
+Birthdays of physicists, mathematicians, philosophers and artists get a portrait, twelve festivals have a scene of
 their own, themed days (``DAYS``) borrow a scene that suits them, and 24 December -
 7 January gets a holiday scene. A Sunday with nothing else on it is a small holiday
 too. All other days are ordinary. To add a person: an entry here, a
-look in ``portraits.LOOKS`` and formulas in ``painted_scenes.FORMULAS``.
+look and a character in ``portraits/`` and formulas in ``scenes/formulas.py``.
 If someone listed here passes away, fill in ``died``: the greeting and the
 party hat then turn into a quiet "born on this day", without cake or pentagrams.
 """
@@ -18,7 +18,7 @@ from datetime import date, timedelta
 @dataclass(frozen=True)
 class Person:
     name: str
-    born: date
+    born: date | None            # None if the day is not public
     note: str
     died: date | None = None
 
@@ -28,7 +28,8 @@ class Person:
 # Horndeski's has a single source.
 # Wikidata has 20 May for Susskind; Wikipedia cites 16 June. Newton and Hooke are
 # listed by the calendar then used in England; by ours it would be 4 January 1643
-# and 28 July 1635.
+# and 28 July 1635. Leibniz and Voronyi are by ours, as Wikipedia has them.
+# Guattari: sources differ between 30 March and 30 April; April was chosen.
 PEOPLE = {
     "nambu": Person("Yoichiro Nambu", date(1921, 1, 18),
                     "The string action, and spontaneous symmetry breaking.", date(2015, 7, 5)),
@@ -174,8 +175,138 @@ PEOPLE = {
                        "Crowns, skulls and crossed-out words.", date(1988, 8, 12)),
     "kepler": Person("Johannes Kepler", date(1571, 12, 27),
                      "Three laws of planetary motion.", date(1630, 11, 15)),
+    "pauli": Person("Wolfgang Pauli", date(1900, 4, 25),
+                    "The exclusion principle, and the neutrino.", date(1958, 12, 15)),
+    "fermi": Person("Enrico Fermi", date(1901, 9, 29),
+                    "Beta decay, fermions and the first nuclear reactor.", date(1954, 11, 28)),
+    "weinberg": Person("Steven Weinberg", date(1933, 5, 3),
+                       "The electroweak theory, and The First Three Minutes.", date(2021, 7, 23)),
+    "gellmann": Person("Murray Gell-Mann", date(1929, 9, 15),
+                       "Quarks, and the eightfold way.", date(2019, 5, 24)),
+    "higgs": Person("Peter Higgs", date(1929, 5, 29),
+                    "The field that gives particles their mass, and its boson.", date(2024, 4, 8)),
+    "thooft": Person("Gerard 't Hooft", date(1946, 7, 5),
+                     "Renormalization of gauge theories, and the holographic principle."),
+    "wheeler": Person("John Archibald Wheeler", date(1911, 7, 9),
+                      "He made the words black hole and wormhole famous.", date(2008, 4, 13)),
+    "bell": Person("John Stewart Bell", date(1928, 7, 28),
+                   "The inequality that quantum mechanics breaks.", date(1990, 10, 1)),
+    "everett": Person("Hugh Everett III", date(1930, 11, 11),
+                      "The many worlds of quantum mechanics.", date(1982, 7, 19)),
+    "salam": Person("Abdus Salam", date(1926, 1, 29),
+                    "The electroweak theory, and a centre for physicists of all countries in Trieste.", date(1996, 11, 21)),
+    "yukawa": Person("Hideki Yukawa", date(1907, 1, 23),
+                     "The meson that holds the nucleus together.", date(1981, 9, 8)),
+    "goeppert": Person("Maria Goeppert Mayer", date(1906, 6, 28),
+                       "The shells of the atomic nucleus: waltzing couples in a ballroom.", date(1972, 2, 20)),
+    "dyson": Person("Freeman Dyson", date(1923, 12, 15),
+                    "He made Feynman's and Schwinger's electrodynamics one; spheres around stars.", date(2020, 2, 28)),
+    "thorne": Person("Kip Thorne", date(1940, 6, 1),
+                     "Gravitational waves, and wormholes one could travel through."),
+    "riemann": Person("Bernhard Riemann", date(1826, 9, 17),
+                      "Curved spaces of any dimension, and a hypothesis about primes.", date(1866, 7, 20)),
+    "hilbert": Person("David Hilbert", date(1862, 1, 23),
+                      "Twenty-three problems: we must know, we will know.", date(1943, 2, 14)),
+    "cantor": Person("Georg Cantor", date(1845, 3, 3),
+                     "Some infinities are larger than others.", date(1918, 1, 6)),
+    "godel": Person("Kurt Gödel", date(1906, 4, 28),
+                    "True statements that cannot be proved.", date(1978, 1, 14)),
+    "galois": Person("Évariste Galois", date(1811, 10, 25),
+                     "Groups and equations, written down by the age of twenty.", date(1832, 5, 31)),
     "neumann": Person("John von Neumann", date(1903, 12, 28),
                       "Game theory, the computer and the bomb. He urged a first strike on the USSR: why not today?", date(1957, 2, 8)),
+    "voronoi": Person("Heorhii Voronyi", date(1868, 4, 28),
+                      "The cells that divide a plane between points; born in Zhuravka, Ukraine.", date(1908, 11, 20)),
+    "viazovska": Person("Maryna Viazovska", date(1984, 12, 2),
+                        "The densest packing of spheres in dimensions 8 and 24; born in Kyiv."),
+    "mirzakhani": Person("Maryam Mirzakhani", date(1977, 5, 12),
+                         "Geodesics and moduli spaces of curved surfaces.", date(2017, 7, 14)),
+    "erdos": Person("Paul Erdős", date(1913, 3, 26),
+                    "About 1500 papers, with more than 500 co-authors.", date(1996, 9, 20)),
+    "mandelbrot": Person("Benoit Mandelbrot", date(1924, 11, 20),
+                         "Fractals: how long is the coast of Britain?", date(2010, 10, 14)),
+    "conway": Person("John Horton Conway", date(1937, 12, 26),
+                     "The Game of Life, surreal numbers, knots and monsters.", date(2020, 4, 11)),
+    "leibniz": Person("Gottfried Wilhelm Leibniz", date(1646, 7, 1),
+                      "Calculus, binary numbers and the best of all possible worlds.", date(1716, 11, 14)),
+    "fourier": Person("Joseph Fourier", date(1768, 3, 21),
+                      "Heat, and any curve as a sum of waves.", date(1830, 5, 16)),
+    "descartes": Person("René Descartes", date(1596, 3, 31),
+                        "I think, therefore I am; and the plane gets its coordinates.", date(1650, 2, 11)),
+    "hegel": Person("Georg Wilhelm Friedrich Hegel", date(1770, 8, 27),
+                    "The Phenomenology of Spirit, and the movement of contradiction.", date(1831, 11, 14)),
+    "sartre": Person("Jean-Paul Sartre", date(1905, 6, 21),
+                     "Being and Nothingness: existence precedes essence.", date(1980, 4, 15)),
+    "russell": Person("Bertrand Russell", date(1872, 5, 18),
+                      "The set of all sets that do not contain themselves.", date(1970, 2, 2)),
+    "frege": Person("Gottlob Frege", date(1848, 11, 8),
+                    "Modern logic, and the evening star that is the morning star.", date(1925, 7, 26)),
+    "husserl": Person("Edmund Husserl", date(1859, 4, 8),
+                      "Phenomenology: back to the things themselves.", date(1938, 4, 27)),
+    "haraway": Person("Donna Haraway", date(1944, 9, 6),
+                      "A Cyborg Manifesto, and string figures for staying with the trouble."),
+    "zizek": Person("Slavoj Žižek", date(1949, 3, 21),
+                    "The Sublime Object of Ideology, and jokes about it."),
+    "bergson": Person("Henri Bergson", date(1859, 10, 18),
+                      "Time as we live it is not the time of the clock.", date(1941, 1, 4)),
+    "weil": Person("Simone Weil", date(1909, 2, 3),
+                   "Gravity and Grace: attention as the rarest generosity.", date(1943, 8, 24)),
+    "laplace": Person("Pierre-Simon Laplace", date(1749, 3, 23),
+                      "Celestial mechanics, probability and a demon that knows the future.", date(1827, 3, 5)),
+    "pascal": Person("Blaise Pascal", date(1623, 6, 19),
+                     "The triangle, the weight of air, and a wager on God.", date(1662, 8, 19)),
+    "cauchy": Person("Augustin-Louis Cauchy", date(1789, 8, 21),
+                     "He made calculus rigorous, and integrals run around poles.", date(1857, 5, 23)),
+    "abel": Person("Niels Henrik Abel", date(1802, 8, 5),
+                   "No formula solves the quintic; he died at twenty-six.", date(1829, 4, 6)),
+    "jacobi": Person("Carl Gustav Jacob Jacobi", date(1804, 12, 10),
+                     "Elliptic functions, which also describe the pendulum; invert, always invert.", date(1851, 2, 18)),
+    "klein": Person("Felix Klein", date(1849, 4, 25),
+                    "Geometry is the study of symmetries; and a bottle without an inside.", date(1925, 6, 22)),
+    "lie": Person("Sophus Lie", date(1842, 12, 17),
+                  "Continuous symmetries, and the algebras behind them.", date(1899, 2, 18)),
+    "cartan": Person("Élie Cartan", date(1869, 4, 9),
+                     "Moving frames, spinors and the classification of Lie algebras.", date(1951, 5, 6)),
+    "weyl": Person("Hermann Weyl", date(1885, 11, 9),
+                   "Gauge symmetry, and a love of beauty in mathematics.", date(1955, 12, 8)),
+    "minkowski": Person("Hermann Minkowski", date(1864, 6, 22),
+                        "Space by itself and time by itself become shadows of spacetime.", date(1909, 1, 12)),
+    "grothendieck": Person("Alexander Grothendieck", date(1928, 3, 28),
+                           "Schemes, topoi and motives: he rebuilt algebraic geometry, then walked away.", date(2014, 11, 13)),
+    "nash": Person("John Forbes Nash Jr.", date(1928, 6, 13),
+                   "Equilibrium in games, and embeddings of curved spaces.", date(2015, 5, 23)),
+    "atiyah": Person("Michael Atiyah", date(1929, 4, 22),
+                     "The index theorem, a bridge between geometry and physics.", date(2019, 1, 11)),
+    "ulam": Person("Stanisław Ulam", date(1909, 4, 13),
+                   "The Monte Carlo method and spirals of primes; born in Lviv.", date(1984, 5, 13)),
+    "thurston": Person("William Thurston", date(1946, 10, 30),
+                       "Eight geometries from which every three-dimensional space is made.", date(2012, 8, 21)),
+    "stiegler": Person("Bernard Stiegler", date(1952, 4, 1),
+                       "Technics and Time: a tool is memory, a poison and a remedy.", date(2020, 8, 5)),
+    "heidegger": Person("Martin Heidegger", date(1889, 9, 26),
+                        "Being and Time.", date(1976, 5, 26)),
+    "merleau": Person("Maurice Merleau-Ponty", date(1908, 3, 14),
+                      "Phenomenology of Perception: the hand that touches is touched.", date(1961, 5, 3)),
+    "adorno": Person("Theodor W. Adorno", date(1903, 9, 11),
+                     "Negative Dialectics, twelve tones and a grudge against jazz.", date(1969, 8, 6)),
+    "benjamin": Person("Walter Benjamin", date(1892, 7, 15),
+                       "The aura of a work of art, and the angel of history.", date(1940, 9, 26)),
+    "simondon": Person("Gilbert Simondon", date(1924, 10, 2),
+                       "Individuation, and how technical objects come to exist.", date(1989, 2, 7)),
+    "lacan": Person("Jacques Lacan", date(1901, 4, 13),
+                    "The unconscious is structured like a language; and Borromean knots.", date(1981, 9, 9)),
+    "barthes": Person("Roland Barthes", date(1915, 11, 12),
+                      "Mythologies, and the death of the author.", date(1980, 3, 26)),
+    "habermas": Person("Jürgen Habermas", date(1929, 6, 18),
+                       "Communicative reason and the public sphere.", date(2026, 3, 14)),
+    "levinas": Person("Emmanuel Levinas", date(1906, 1, 12),
+                      "Totality and Infinity: ethics begins with the face of the other.", date(1995, 12, 25)),
+    "mcluhan": Person("Marshall McLuhan", date(1911, 7, 21),
+                      "The medium is the message.", date(1980, 12, 31)),
+    "guattari": Person("Félix Guattari", date(1930, 4, 30),
+                       "Anti-Oedipus with Deleuze, desiring machines and three ecologies.", date(1992, 8, 29)),
+    # Only the year of birth is public, so there is no birthday; see DAYS.
+    "han": Person("Byung-Chul Han", None, "The Burnout Society, and the scent of time."),
 }
 
 
@@ -240,13 +371,70 @@ THEMES = {
     "lovelace": ("coils", "clocks"),
     "ramanujan": ("knot", "stave"),
     "kepler": ("stave",),
+    "fermi": ("balloon",),
+    "weinberg": ("branes",),
+    "gellmann": ("stave",),
+    "higgs": ("balloon",),
+    "thooft": ("wormhole",),
+    "wheeler": ("wormhole",),
+    "bell": ("coils", "strings"),
+    "everett": ("branes",),
+    "salam": ("strings",),
+    "yukawa": ("coils",),
+    "goeppert": ("rose",),
+    "dyson": ("ufo", "balloon"),
+    "thorne": ("wormhole",),
+    "riemann": ("rose", "wormhole"),
+    "hilbert": ("octopus",),
+    "cantor": ("stave",),
+    "godel": ("knot",),
+    "galois": ("rose",),
+    "mirzakhani": ("knot", "wormhole"),
+    "erdos": ("octopus",),
+    "leibniz": ("clocks",),
+    "fourier": ("stave", "strings"),
+    "descartes": ("octopus",),
+    "hegel": ("knot",),
+    "sartre": ("balloon",),
+    "russell": ("knot",),
+    "frege": ("strings",),
+    "husserl": ("wormhole",),
+    "zizek": ("balloon",),
+    "bergson": ("clocks",),
+    "weil": ("apples",),
+    "laplace": ("clocks",),
+    "pascal": ("balloon",),
+    "cauchy": ("rose", "wormhole"),
+    "abel": ("rose",),
+    "jacobi": ("clocks",),
+    "klein": ("knot",),
+    "lie": ("rose",),
+    "cartan": ("wormhole",),
+    "weyl": ("strings",),
+    "minkowski": ("wormhole",),
+    "grothendieck": ("octopus",),
+    "nash": ("octopus",),
+    "atiyah": ("branes", "knot"),
+    "ulam": ("ufo", "rose"),
+    "thurston": ("knot", "wormhole"),
+    "stiegler": ("clocks",),
+    "heidegger": ("clocks",),
+    "merleau": ("rose",),
+    "adorno": ("stave",),
+    "benjamin": ("balloon",),
+    "simondon": ("coils",),
+    "lacan": ("knot",),
+    "barthes": ("strings",),
+    "habermas": ("octopus",),
+    "levinas": ("balloon",),
+    "mcluhan": ("strings", "ufo"),
 }
 
 # Birthdays that share their day with a festival: that festival's scene, with a portrait.
 SHARED = {"einstein": "pi_day"}
 
 # People who always get the scene made for them. Those of the philosophers are
-# also drawn in a style of their own, see styles.py; for von Neumann see phosphor.py.
+# also drawn in a style of their own, see styles.py, thinkers.py and hyperreal.py.
 SIGNATURE = {
     "newton": "apples",
     "huygens": "clocks",
@@ -269,7 +457,14 @@ SIGNATURE = {
     "prymachenko": "prymachenko",
     "kahlo": "kahlo",
     "hokusai": "hokusai",
+    "conway": "life",
+    "voronoi": "voronoi",
+    "mandelbrot": "fractal",
+    "haraway": "string_figure",
+    "viazovska": "spheres",
+    "pauli": "exclusion",
     "neumann": "armageddon",
+    "guattari": "rhizome",
 }
 
 
@@ -324,11 +519,14 @@ def _on(month: int, day: int) -> Callable[[date], bool]:
 
 # Themed days, painted with a scene that already exists. A festival comes first.
 DAYS = {
+    "sleep_day": Day(lambda d: d.month == 3 and 13 <= d.day <= 19 and d.weekday() == 4,
+                     "😴 Happy World Sleep Day! Byung-Chul Han, who wrote The Burnout Society, approves.",
+                     "hammock", "han"),
     "spring_forward": Day(lambda d: d == last_sunday(d.year, 3),
                           "⏰ The clocks go forward: one hour less of Sunday.", "clocks"),
     "fall_back": Day(lambda d: d == last_sunday(d.year, 10),
-                     "⏰ The clocks go back: one hour more of Sunday.", "clocks"),
-    "puppetry": Day(_on(3, 21), "🎭 Happy World Puppetry Day!", "puppet"),
+                     "⏰ The clocks go back: one hour more of Sunday. Byung-Chul Han wrote a book on lingering.",
+                     "clocks", "han"),
     "dance_day": Day(_on(4, 29), "💃 Happy International Dance Day!", "dance"),
     "music": Day(_on(6, 21), "🎶 Fête de la Musique: happy Music Day!", "stave"),
     "ufo_day": Day(_on(7, 2), "🛸 Happy World UFO Day!", "ufo"),
@@ -366,7 +564,7 @@ class Occasion:
 def occasions_for(day: date) -> list[Occasion]:
     """What the day is for. Everything that falls on it gets a post of its own."""
     found = [Occasion("birthday", key, SHARED.get(key)) for key, person in PEOPLE.items()
-             if (person.born.month, person.born.day) == (day.month, day.day)]
+             if person.born and (person.born.month, person.born.day) == (day.month, day.day)]
     shared = {o.festival for o in found}
     for name, (when, _) in FESTIVALS.items():
         if name not in shared and day == (when(day.year) if callable(when) else date(day.year, *when)):
@@ -394,9 +592,9 @@ def greeting(occasion: Occasion | None, person: str | None) -> str:
     if person is None:
         return ""
     p = PEOPLE[person]
-    born = f"{p.born.day} {p.born:%B %Y}"
     if not (occasion and occasion.kind == "birthday"):
         return f"{p.name}\n{p.note}\n"
+    born = f"{p.born.day} {p.born:%B %Y}"
     if p.died:
         also = FESTIVALS[occasion.festival][1] + "\n" if occasion.festival else ""
         return f"Born on this day: {p.name} ({p.born.year}–{p.died.year})\n{p.note}\n{also}"

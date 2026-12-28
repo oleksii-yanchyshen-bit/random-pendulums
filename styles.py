@@ -1,7 +1,7 @@
 """Whole-picture styles for some painted scenes.
 
 A style takes a finished frame (H x W x 3, uint8), the frame number, the frame
-rate and the ``Stage``, and returns the frame redrawn as a television picture, a
+rate and the ``Stage``, and returns the frame redrawn as a
 blueprint, a collage and so on. Everything is a function of the frame number,
 so a video can be repeated exactly.
 """
@@ -19,26 +19,6 @@ _Y, _X = np.mgrid[0:W, 0:W]
 def _to_image(z):
     """Canvas position (complex, y up) to (column, row)."""
     return z.real, W - z.imag
-
-
-def television(im, f, fps, stage):
-    """Scan lines, colour fringes and now and then a torn picture."""
-    r = np.random.default_rng(f // 3)
-    out = im.copy()
-    glitch = (f // fps) % 3 == 2 and f % fps < 14
-    if glitch:
-        for _ in range(9):
-            y, h, dx = r.integers(0, W - 90), r.integers(12, 90), int(r.integers(-130, 130))
-            out[y : y + h] = np.roll(out[y : y + h], dx, axis=1)
-    s = 14 if glitch else 4
-    out = np.stack(
-        [np.roll(out[..., 0], s, 1), out[..., 1], np.roll(out[..., 2], -s, 1)], -1
-    ).astype(float)
-    out *= np.where(_Y % 4 < 2, 1.0, 0.72)[..., None]
-    bar = (f * 9) % (W + 300) - 150
-    out *= (1 + 0.28 * np.exp(-(((_Y - bar) / 60.0) ** 2)))[..., None]
-    out *= (1.3 - 0.5 * (((_X - W / 2) ** 2 + (_Y - W / 2) ** 2) / (W * W / 2)))[..., None]
-    return np.clip(out, 0, 255).astype(np.uint8)
 
 
 def searchlight(im, f, fps, stage):
@@ -147,7 +127,6 @@ def upside_down(im, f, fps, stage):
 
 
 STYLES = {
-    "television": television,
     "panopticon": searchlight,
     "collage": collage,
     "duckrabbit": paradigm_shift,
