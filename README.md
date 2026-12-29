@@ -33,7 +33,7 @@ and a legend; it also takes over by itself if the paper drawing fails.
 
 On some days a hand-painted scene is posted as well, before the random one (`occasions.py`):
 
-- Birthdays of 143 people: scientists and mathematicians, philosophers and artists. A
+- Birthdays of 145 people: scientists and mathematicians, philosophers and artists. A
   painted portrait inside one of 13 elastic scenes (`strings`, `knot`, `stars`, `ufo`,
   `octopus`, `wormhole`, `branes`, `rose`, `balloon`, `stave`, `clocks`, `coils`,
   `apples`), or in a scene made for that person alone.
@@ -99,10 +99,11 @@ On some days a hand-painted scene is posted as well, before the random one (`occ
 | 3 May | Steven Weinberg | 9 Nov | Imre Lakatos |
 | 5 May | Søren Kierkegaard | 9 Nov | Hermann Weyl |
 | 7 May | David Hume | 11 Nov | Hugh Everett III |
-| 11 May | Richard Feynman | 12 Nov | Roland Barthes |
-| 11 May | Salvador Dalí | 20 Nov | Benoit Mandelbrot |
-| 12 May | Maryam Mirzakhani | 22 Nov | John Schwarz |
-| 16 May | Joseph Polchinski | 24 Nov | Baruch Spinoza |
+| 10 May | Ernst Ising | 12 Nov | Roland Barthes |
+| 11 May | Richard Feynman | 20 Nov | Benoit Mandelbrot |
+| 11 May | Salvador Dalí | 22 Nov | John Schwarz |
+| 12 May | Maryam Mirzakhani | 24 Nov | Baruch Spinoza |
+| 16 May | Joseph Polchinski | 27 Nov | Lars Onsager |
 | 18 May | Bertrand Russell | 2 Dec | Maryna Viazovska |
 | 22 May | Michael Green | 3 Dec | Hryhorii Skovoroda |
 | 23 May | Edward Lorenz | 5 Dec | Werner Heisenberg |
@@ -352,6 +353,8 @@ episode or a joke of theirs in a technique that suits it. `own/__init__.py` says
 | `witten` | Five string theories and the eleventh dimension each swear to be the real one, and turn out to be one print; after Warhol |
 | `hegel` | Kant, Schopenhauer and Kierkegaard beat each other as his puppets, and Marx turns the whole booth upside down; then the owl flies; a penny print |
 | `rorty` | The mirror of nature breaks at one tap and every piece has its own word for the same tree; Memphis design |
+| `ising` | He really was a shepherd for a time: his sheep stand or hang on one thread, each a pendulum that follows its two neighbours. He puts them all right, then a single one turns over and the wave reaches him; after the Bayeux Tapestry |
+| `onsager` | In two dimensions they do agree: 2640 people in a stadium turn two-sided cards, every card a pendulum with four neighbours, and as the crowd cools his face comes out of the noise, blue or in red negative; a print in two inks |
 
 Bosch's birthday is unknown, and Horndeski's is not confirmed well enough, so these
 two only appear on Sundays.

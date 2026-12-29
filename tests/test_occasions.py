@@ -91,7 +91,7 @@ class CalendarTests(unittest.TestCase):
         self.assertEqual([o.festival for o in days if o and o.kind == "festival"],
                          ["new_year", "valentine", "shamrock", "cosmos", "pysanka", "vyshyvanka",
                           "sunflower", "mykolai"])   # Einstein, Stiegler, Turing and Hokusai come first on theirs
-        self.assertEqual(sum(o is not None for o in days), 182)
+        self.assertEqual(sum(o is not None for o in days), 184)
 
     def test_themed_days(self):
         for day, name in ((date(2026, 3, 29), "spring_forward"), (date(2028, 10, 29), "fall_back"),

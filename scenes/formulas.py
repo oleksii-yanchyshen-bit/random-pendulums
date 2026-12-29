@@ -278,6 +278,18 @@ FORMULAS = dict(
         r"$m_H=125$",
         r"$\langle\phi\rangle\neq 0$",
     ),
+    ising=(
+        r"$H=-J\sum s_i s_{i+1}$",
+        r"$s_i=\pm 1$",
+        r"$T_c=0$",
+        r"$\lambda=2\cosh\beta J$",
+    ),
+    onsager=(
+        r"$\sinh\frac{2J}{kT_c}=1$",
+        r"$L_{ij}=L_{ji}$",
+        r"$T_c=2.269$",
+        r"$M\sim(T_c-T)^{1/8}$",
+    ),
     thooft=(
         r"$\lambda=g^2N,\;N\to\infty$",
         r"$S\leq A/4G$",

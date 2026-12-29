@@ -24,7 +24,7 @@ NAMES = (
     " curie camus frege weyl lakatos everett barthes schwarz spinoza"
     " leibniz thooft wheeler derrida mcluhan popper bell strominger"
     " vafa hamilton abel dirac penrose bogolyubov cauchy witten hegel "
-    "rorty"
+    "rorty ising onsager"
 ).split()
 
 _FILES = {name: import_module("." + name, __name__) for name in NAMES}

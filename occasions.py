@@ -188,6 +188,10 @@ PEOPLE = {
                        "Quarks, and the eightfold way.", date(2019, 5, 24)),
     "higgs": Person("Peter Higgs", date(1929, 5, 29),
                     "The field that gives particles their mass, and its boson.", date(2024, 4, 8)),
+    "ising": Person("Ernst Ising", date(1900, 5, 10),
+                    "Spins in a line that never agree, and the model named after him.", date(1998, 5, 11)),
+    "onsager": Person("Lars Onsager", date(1903, 11, 27),
+                      "Reciprocal relations, and the exact solution of the square Ising model.", date(1976, 10, 5)),
     "thooft": Person("Gerard 't Hooft", date(1946, 7, 5),
                      "Renormalization of gauge theories, and the holographic principle."),
     "wheeler": Person("John Archibald Wheeler", date(1911, 7, 9),
@@ -417,6 +421,8 @@ THEMES = {
     "weinberg": ("branes",),
     "gellmann": ("stave",),
     "higgs": ("balloon",),
+    "ising": ("strings",),
+    "onsager": ("coils",),
     "thooft": ("wormhole",),
     "wheeler": ("wormhole",),
     "bell": ("coils", "strings"),
@@ -487,7 +493,7 @@ OWN_SCENES = (
     "curie", "camus", "frege", "weyl", "lakatos", "everett", "barthes", "schwarz", "spinoza",
     "leibniz", "thooft", "wheeler", "derrida", "mcluhan", "popper", "bell", "strominger",
     "vafa", "hamilton", "abel", "dirac", "penrose", "bogolyubov", "cauchy", "witten", "hegel",
-    "rorty",
+    "rorty", "ising", "onsager",
 )
 
 # People who always get the scene made for them. Those of the philosophers are
