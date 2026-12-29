@@ -40,9 +40,9 @@ On some days a hand-painted scene is posted as well, before the random one (`occ
 - Twelve festivals, each with a scene of its own (second table).
 - Thirteen themed days that borrow a scene (third table). Two of them belong to
   Byung-Chul Han, whose day of birth is not public.
-- Every Sunday with nothing else on it, without a portrait. 21 scenes take turns; five
-  exist only for Sundays: `hammock`, `varenyky`, `laundry`, `bosch` and `horndeski`.
-- 24 December to 7 January: one of `tree`, `garland`, `sleigh`, `dance`, `puppet`.
+- Every Sunday with nothing else on it, without a portrait. 21 scenes take turns; six
+  exist only for Sundays: `hammock`, `varenyky`, `laundry`, `puppet`, `bosch` and `horndeski`.
+- 24 December to 7 January: `fir`, `lights`, `koliada`, `globe` and `jumper` take turns.
 
 | Date | Person | Date | Person |
 | --- | --- | --- | --- |
@@ -177,7 +177,7 @@ others get a day that suits them, each year, even next to a festival:
 | 4 Oct | Aristotle | World Animal Day |
 | 17 Dec | Seneca | Saturnalia |
 
-Birthday and winter scenes are drawn at random from the day's family. Half of the
+Birthday scenes are drawn at random from the day's family. Half of the
 time a birthday scene is taken from the person's own subject instead (`THEMES` in
 `occasions.py`): a wormhole for Susskind, D-branes for Polchinski, a knot for
 Witten. Some people always get the scene made for them (`SIGNATURE`): Newton
@@ -187,6 +187,17 @@ apart, and four philosophers in a style of their own (`styles.py`): Foucault
 `panopticon` under a searchlight, Feyerabend `collage`,
 Kuhn `duckrabbit` with a change of paradigm halfway, Wittgenstein `ladder` as a
 blueprint. Skovoroda has a `fountain` that fills vessels of every size.
+
+The winter holidays have scenes of their own (`festive/`), all built on crowds of pendulums:
+
+| Scene | What happens |
+| --- | --- |
+| `fir` | Seven cats jump on the fir tree one after another, until it throws them off; a printed kitchen towel |
+| `lights` | A cat and a dog pull at a tangled string of lights and blow the fuse; lamps in a peg board |
+| `koliada` | Carol singers with the goat, Death and the Devil dance round the star; Carpathian painting on glass |
+| `globe` | A child shakes a snow globe, and a whole town flies about; linocut |
+| `jumper` | The reindeer on a knitted jumper break out of their rows and go back before anybody sees |
+| `new_year` | The hands of the clock are a double pendulum, so midnight comes again and again; a poster of 1910 |
 
 Artists are not painted with the common brush. `artists.py` gives each a technique,
 springs, pendulums and faces of their own:
@@ -444,6 +455,7 @@ MPLBACKEND=Agg OPENBLAS_NUM_THREADS=1 python tests/parallel.py
 - `pendulum_system.py` — the simulator
 - `elastic_scenes.py` — shared elastic ring, mesh, net and trampoline builders
 - `occasions.py` — the calendar of birthdays and holidays
+- `festive/` — the scenes for the winter holidays, each in a technique of its own
 - `scenes/` — the painted scenes, motion and drawing side by side: `birthdays.py`, `winter.py`,
   `festivals.py`, `signature.py`, `sundays.py`; `techniques.py` has the motion of those drawn elsewhere,
   `formulas.py` the formulas of every person

@@ -643,6 +643,9 @@ DAYS = {
 }
 ANCIENTS = {day.person for day in DAYS.values() if day.person and PEOPLE[day.person].years}
 
+# From 24 December to 7 January these take turns, so none comes back sooner than in five days.
+HOLIDAYS = ("fir", "lights", "jumper", "globe", "koliada")
+
 # Sundays take these in turn, so none comes back sooner than in 21 weeks.
 SUNDAYS = ("hammock", "basquiat", "octopus", "dali", "balloon", "bosch", "varenyky",
            "prymachenko", "stave", "kandinsky", "laundry", "starry", "puppet", "horndeski",
@@ -653,7 +656,7 @@ SUNDAYS = ("hammock", "basquiat", "octopus", "dali", "balloon", "bosch", "vareny
 class Occasion:
     kind: str                    # "birthday", "festival", "day", "holiday" or "sunday"
     person: str | None = None
-    festival: str | None = None  # key in FESTIVALS or DAYS, or the scene of a Sunday
+    festival: str | None = None  # key in FESTIVALS or DAYS, or the scene of a Sunday or a holiday
 
     @property
     def scene(self) -> str | None:
@@ -675,7 +678,7 @@ def occasions_for(day: date) -> list[Occasion]:
     found += [Occasion("day", d.person, name) for name, d in DAYS.items()
               if d.when(day) and (not busy or d.always or d.person in ANCIENTS)][:1]
     if not found and ((day.month, day.day) >= (12, 24) or (day.month, day.day) <= (1, 7)):
-        found.append(Occasion("holiday"))
+        found.append(Occasion("holiday", festival=HOLIDAYS[day.toordinal() % len(HOLIDAYS)]))
     if not found and day.weekday() == 6:
         found.append(Occasion("sunday", festival=SUNDAYS[day.toordinal() // 7 % len(SUNDAYS)]))
     return found

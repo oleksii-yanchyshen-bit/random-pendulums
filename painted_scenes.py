@@ -44,18 +44,19 @@ from scenes.birthdays import (
     wormhole,
 )
 from cats import cats, cats_ground, paint_cats
+from festive import FESTIVE
+from festive import MOTION as WINTER
 from kittens import kittens, kittens_finish, kittens_ground, paint_kittens
+from occasions import HOLIDAYS
 from scenes.festivals import (
     april_fish,
     cosmos,
     kupala,
     mykolai,
-    new_year,
     paint_april_fish,
     paint_cosmos,
     paint_kupala,
     paint_mykolai,
-    paint_new_year,
     paint_pi_day,
     paint_pumpkin,
     paint_pysanka,
@@ -115,15 +116,9 @@ from scenes.techniques import (
 )
 from scenes.winter import (
     dance,
-    garland,
     paint_dance,
-    paint_garland,
     paint_puppet,
-    paint_sleigh,
-    paint_tree,
     puppet,
-    sleigh,
-    tree,
 )
 from styles import STYLES
 from thinkers import THINKERS
@@ -132,7 +127,14 @@ CATS = {
     "cats": (cats_ground, paint_cats, None),
     "kittens": (kittens_ground, paint_kittens, kittens_finish),
 }
-TECHNIQUES = {**ARTISTS, **THINKERS, **HYPERREAL, **OWN, **CATS}  # not painted with the house brush
+TECHNIQUES = {
+    **ARTISTS,
+    **THINKERS,
+    **HYPERREAL,
+    **OWN,
+    **CATS,
+    **FESTIVE,
+}  # not painted with the house brush
 
 
 BOIL = 5  # frames between two repaintings of the same brushwork
@@ -155,13 +157,7 @@ BIRTHDAY_SCENES = {
 }
 
 
-HOLIDAY_SCENES = {
-    "tree": tree,
-    "garland": garland,
-    "sleigh": sleigh,
-    "dance": dance,
-    "puppet": puppet,
-}
+HOLIDAY_SCENES = {name: WINTER[name] for name in HOLIDAYS}
 
 
 SIGNATURE_SCENES = {  # drawn for one person only, see occasions.SIGNATURE
@@ -204,7 +200,7 @@ FESTIVAL_SCENES = {  # one scene per festival in occasions.FESTIVALS
     "kupala": kupala,
     "sunflower": sunflower,
     "pumpkin": pumpkin,
-    "new_year": new_year,
+    "new_year": WINTER["new_year"],
     "april_fish": april_fish,
     "vyshyvanka": vyshyvanka,
     "mykolai": mykolai,
@@ -215,6 +211,8 @@ CAT_SCENES = {"cats": cats, "kittens": kittens}  # International Cat Day
 
 
 SUNDAY_SCENES = {
+    "dance": dance,  # and on International Dance Day
+    "puppet": puppet,
     "hammock": hammock,
     "varenyky": varenyky,
     "laundry": laundry,
@@ -244,7 +242,6 @@ PAINTERS = {
     "collage": paint_collage,
     "duckrabbit": paint_duckrabbit,
     "ladder": paint_ladder,
-    "new_year": paint_new_year,
     "april_fish": paint_april_fish,
     "vyshyvanka": paint_vyshyvanka,
     "mykolai": paint_mykolai,
@@ -269,9 +266,6 @@ PAINTERS = {
     "stars": paint_stars,
     "ufo": paint_ufo,
     "octopus": paint_octopus,
-    "tree": paint_tree,
-    "garland": paint_garland,
-    "sleigh": paint_sleigh,
     "dance": paint_dance,
     "puppet": paint_puppet,
 }

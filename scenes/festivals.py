@@ -225,14 +225,6 @@ def sunflower(rng):
     return s
 
 
-def new_year(rng):
-    """A clock a few seconds before midnight, and two glasses."""
-    glass = [(-0.85, 1.5), (0, 1.45), (0.85, 1.5), (0.8, 0.6), (0.4, -0.2), (0.3, -0.9)]
-    glass += [(0.75, -1.35), (0, -1.4), (-0.75, -1.35), (-0.3, -0.9), (-0.4, -0.2), (-0.8, 0.6)]
-    places = ((-4.1, -1.9), (4.1, -1.9))
-    return _family(rng, _oval(24, 2.5, 2.5), np.array(glass), places, half=6.0)
-
-
 def april_fish(rng):
     """The April fish with two smaller ones hooked to it."""
     t = np.pi / 2 - 2 * np.pi * np.arange(24) / 24
@@ -814,83 +806,6 @@ def _gift(p, q, u, c, r):
     p.line(X(0, 0.6), X(0, -0.8), r * 0.22, YEL, n=4, dry=0.05)
     for m in (-1, 1):
         p.stroke([X(0, 0.6), X(m * 0.45, 1.1), X(m * 0.6, 0.7), X(0, 0.6)], r * 0.16, YEL, dry=0.05)
-
-
-def paint_new_year(st, p, f, t):
-    r = np.random.default_rng(4)
-    for k in range(9):  # fireworks
-        born, z = r.uniform(-1, 3) + 1.9 * (k % 4), r.uniform(80, W - 80) + 1j * r.uniform(
-            620, 1010
-        )
-        age = (t - born) % 4.2
-        c = CC[k % 8]
-        if age < 1.9:
-            R = 150 * (1 - np.exp(-2.6 * age))
-            for a in np.linspace(0, 2 * np.pi, 15)[:-1]:
-                d, drop = np.exp(1j * (a + k)), -26j * age**2
-                p.stroke(
-                    [z + 0.55 * R * d + 0.5 * drop, z + R * d + drop],
-                    max(3, 13 - 5 * age),
-                    [c, YEL][k % 2 if a > 3 else 0],
-                    dry=0.1,
-                )
-    st.smears(p, f)
-    st.springs(p, f, "string", 4.8, 9, 11, WHT)
-    for i in (1, 2):
-        _body(st, p, st.s.skins[i], f, WHT * 0.93, 18, TUR)
-        P = st.Z(st.node[st.s.skins[i], f])
-        poly(p, [P[11], P[3], P[4], P[10]], 16, YEL, 0)
-        for k in range(7):
-            u = (0.5 * t + k / 7) % 1
-            p.blob(
-                P[10] * (1 - k / 6) + P[4] * k / 6 + u * 1.3 * (P[1] - 0.5 * (P[4] + P[10])),
-                7,
-                WHT,
-                w=7,
-            )
-        face(
-            p,
-            0.5 * (P[11] + P[3]) + 6j,
-            0.36 * st.px,
-            0.2 * np.sin(2 * t + i),
-            0.25 + 0.1 * np.sin(4 * t + i),
-            i,
-            st.look(st.node[st.s.hubs[i], f], f),
-            t,
-        )
-    L, q = st.s.skins[0], st.node[st.s.hubs[0], f]
-    z, c = _body(st, p, L, f, WHT, 30, YEL), st.Z(q)
-    st.springs(p, f, "loop", 3.8, 5, 9, RED)
-    n = len(z) - 1
-    for k, text in enumerate(
-        ("XII", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI")
-    ):
-        o = c + 0.82 * (z[round(k * n / 12) % n] - c)
-        formula(
-            p,
-            text,
-            o,
-            34,
-            RED if k == 0 else INK,
-            -k * np.pi / 6 if k not in (4, 5, 6, 7, 8) else 0,
-            5,
-        )
-    face(
-        p,
-        c - 0.35j * st.px,
-        1.0 * st.px,
-        0.1 * np.sin(1.7 * t),
-        _loop_gap(st, L, f),
-        1,
-        st.look(q, f),
-        t,
-    )
-    left = max(0.0, 14.0 - t)  # both hands meet at twelve two seconds before the end
-    for ln, w, a in ((0.95, 20, 0.022 * left), (1.62, 13, 0.27 * left)):
-        d = np.exp(1j * (np.pi / 2 + a))
-        p.line(c, c + ln * st.px * d, w, INK, n=6, dry=0)
-    p.blob(c, 17, RED, w=12)
-    st.things(p, f, 0.42, kit=[_starlet, donut, _starlet, _gift, varenyk])
 
 
 def paint_april_fish(st, p, f, t):

@@ -339,6 +339,15 @@ class DailyChoiceTests(unittest.TestCase):
         self.assertIsNone(calls["painted"][1]["person"])
         self.assertIn("Happy holidays", log)
 
+    def test_winter_scenes_take_turns(self):
+        days = [date(2026, 12, 24) + timedelta(k) for k in range(15)]
+        shown = [(day, o.scene) for day in days for o in occasions_for(day) if o.kind == "holiday"]
+        self.assertEqual({scene for _, scene in shown}, set(HOLIDAY_SCENES))
+        last = {}
+        for day, scene in shown:
+            self.assertGreaterEqual((day - last.get(scene, date.min)).days, 5)
+            last[scene] = day
+
     def test_festival(self):
         calls, log = self.run_main("--date", "2027-10-31")
         self.assertEqual([post[:2] for post in calls["posts"]], [("hokusai", "hokusai"), ("pumpkin", None)])
