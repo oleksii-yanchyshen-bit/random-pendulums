@@ -259,6 +259,25 @@ def _beard(h, s, q, t):
             )
 
 
+def _flowing(h, s, t):
+    """A beard that goes on below the chin, by ``flow`` head units."""
+    n, j = s["flow"], s["jaw"]
+    for k in range(26):
+        u = (k / 25 * 2 - 1) * 0.95
+        end = -1.16 - n * (1 - 0.75 * u * u) - 0.05 * (k % 3)
+        sway = 0.03 * np.sin(2.0 * t + 0.5 * k)
+        h.stroke(
+            [
+                (u * j, -0.86),
+                (u * j * 0.9 + 0.03 * (-1) ** k, (end - 0.86) / 2),
+                (u * j * 0.55 + sway, end),
+            ],
+            0.085,
+            col(s["beard"][(5 * k) % 4]),
+            taper=0.4,
+        )
+
+
 def _moustache(h, beard):
     tones = ("#f2efe8", "#cfc9c0", "#e6e2da") if beard == "full" else beard
     for sd in (-1, 1):

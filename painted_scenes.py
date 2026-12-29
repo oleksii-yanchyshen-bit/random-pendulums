@@ -11,6 +11,7 @@ import subprocess
 
 from artists import ARTISTS, Sheet
 from hyperreal import HYPERREAL
+from own import MOTION, OWN
 from painting import Canvas, Paint, W, ground
 from pendulum_system import _find_ffmpeg
 from scenes.base import Stage
@@ -42,6 +43,8 @@ from scenes.birthdays import (
     ufo,
     wormhole,
 )
+from cats import cats, cats_ground, paint_cats
+from kittens import kittens, kittens_finish, kittens_ground, paint_kittens
 from scenes.festivals import (
     april_fish,
     cosmos,
@@ -125,7 +128,11 @@ from scenes.winter import (
 from styles import STYLES
 from thinkers import THINKERS
 
-TECHNIQUES = {**ARTISTS, **THINKERS, **HYPERREAL}  # not painted with the house brush
+CATS = {
+    "cats": (cats_ground, paint_cats, None),
+    "kittens": (kittens_ground, paint_kittens, kittens_finish),
+}
+TECHNIQUES = {**ARTISTS, **THINKERS, **HYPERREAL, **OWN, **CATS}  # not painted with the house brush
 
 
 BOIL = 5  # frames between two repaintings of the same brushwork
@@ -184,6 +191,7 @@ SIGNATURE_SCENES = {  # drawn for one person only, see occasions.SIGNATURE
     "exclusion": exclusion,
     "armageddon": armageddon,
     "rhizome": rhizome,
+    **MOTION,
 }
 
 
@@ -203,6 +211,9 @@ FESTIVAL_SCENES = {  # one scene per festival in occasions.FESTIVALS
 }
 
 
+CAT_SCENES = {"cats": cats, "kittens": kittens}  # International Cat Day
+
+
 SUNDAY_SCENES = {
     "hammock": hammock,
     "varenyky": varenyky,
@@ -218,6 +229,7 @@ PAINTED_SCENES = {
     **HOLIDAY_SCENES,
     **FESTIVAL_SCENES,
     **SUNDAY_SCENES,
+    **CAT_SCENES,
 }
 
 

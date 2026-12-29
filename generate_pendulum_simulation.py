@@ -111,7 +111,7 @@ def select_for_occasion(rng: np.random.Generator, occasion: Occasion) -> str:
         return occasion.scene
     family = BIRTHDAY_SCENES if occasion.kind == "birthday" else HOLIDAY_SCENES
     names = list(family)
-    if occasion.person and PEOPLE[occasion.person].died:
+    if occasion.person and not PEOPLE[occasion.person].alive:
         names.remove("stars")                # no pentagrams on a day of remembrance
     if occasion.person in THEMES and rng.random() < 0.5:
         names = list(THEMES[occasion.person])
@@ -861,7 +861,7 @@ def make_post(args, occasion: Optional[Occasion], out_path: str, used: set) -> i
         fig = None
         actual_path = render_painted(
             scene, chosen_params["painted"], chosen, out_path, person=person,
-            hat=birthday and PEOPLE[person].died is None, fps=args.fps)
+            hat=birthday and PEOPLE[person].alive, fps=args.fps)
     else:
         fig, actual_path = render_ordinary(args, scene, chosen_params, chosen, out_path)
     if actual_path != out_path:

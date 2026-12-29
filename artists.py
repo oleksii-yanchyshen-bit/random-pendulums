@@ -41,6 +41,14 @@ def outline(st, L, f, m=5):
     return path(np.linspace(0, n, m * n + 1))
 
 
+# name: (family, weight, width, height, unsteadiness of the hand)
+LETTERS = {
+    "poster": ("DejaVu Sans", "bold", 0.66, 1.08, 0.0),
+    "clean": ("DejaVu Sans", "normal", 0.86, 0.98, 0.0),
+    "hand": ("DejaVu Sans", "normal", 0.90, 0.95, 0.028),
+}
+
+
 class Sheet:
     """An antialiased drawing surface over a background image."""
 
@@ -87,8 +95,15 @@ class Sheet:
         self.line(oval(z, r, r, 0, True), w, c, a)
 
     def text(self, s, z, size, c, a=1.0, rot=0.0, family="DejaVu Sans"):
-        p = TextPath((0, 0), s, size=size, prop=FontProperties(family=family))
-        v = p.vertices[:, 0] + 1j * p.vertices[:, 1]
+        # only DejaVu comes with matplotlib; the other faces are cut out of it,
+        # so that a picture is the same on every computer
+        family, weight, wide, tall, shake = LETTERS.get(family, (family, "normal", 1, 1, 0))
+        p = TextPath((0, 0), s, size=size, prop=FontProperties(family=family, weight=weight))
+        x, y = p.vertices[:, 0], p.vertices[:, 1]
+        v = wide * x + 1j * tall * y
+        if shake:
+            k = 2 * np.pi / size
+            v = v + shake * size * (np.sin(1.3 * k * y + 0.9 * k * x) + 1j * np.sin(0.45 * k * x))
         v = z + (v - v.real.max() / 2) * np.exp(1j * rot)
         self._draw(Path(np.column_stack([v.real, v.imag]), p.codes), c, None, 0, a)
 

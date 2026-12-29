@@ -113,6 +113,9 @@ def _clothes(h, w, skin):
                         dry=0.05,
                     )
         return
+    if kind == "robe":
+        _robe(h, w, skin, main)
+        return
     collar = col(w.get("collar", w["main"]))
     poly(h.p, neck, h.r * 0.2, _tint(skin, 0.86), 0, h.rot)
     if kind == "sweater":
@@ -139,6 +142,29 @@ def _clothes(h, w, skin):
                     col(w["check"]),
                     n=3,
                 )
+
+
+def _robe(h, w, skin, main):
+    """A cloth over the left shoulder, the right one is bare."""
+    neck = [h(-0.44, -0.70), h(0.50, -0.70), h(0.52, -1.0), h(0, -1.4), h(-0.55, -1.1)]
+    poly(h.p, neck, h.r * 0.2, _tint(skin, 0.86), 0, h.rot)
+    bare = [(-0.42, -0.72), (-1.13, -1.12), (-1.48, -1.95), (-0.95, -2.12), (0.52, -0.80)]
+    h.fill([*bare, (0.0, -0.95), (-0.42, -0.72)], _tint(skin, 0.92), 0.2, 1.0)
+    h.stroke([(-0.42, -1.18), (-0.18, -1.28), (0.02, -1.24)], 0.03, _tint(skin, 0.6))
+    for k in range(5):  # folds
+        h.stroke(
+            [
+                (0.62 + 0.10 * k, -0.90 - 0.05 * k),
+                (0.12 + 0.2 * k, -1.55),
+                (-0.62 + 0.36 * k, -2.12),
+            ],
+            0.035,
+            _tint(main, 0.62),
+        )
+    h.stroke([(0.52, -0.78), (0.02, -1.42), (-0.92, -2.10)], 0.11, col(w["edge"]), dry=0.05)
+    if "sash" in w:
+        h.stroke([(0.78, -0.92), (0.55, -1.5), (0.35, -2.16)], 0.17, col(w["sash"]), dry=0.05)
+    h.p.blob(h(0.58, -0.94), 0.10 * h.r, col("#d8a63c"), w=0.08 * h.r)
 
 
 def _jabot(h, c):

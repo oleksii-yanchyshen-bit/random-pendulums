@@ -33,7 +33,7 @@ and a legend; it also takes over by itself if the paper drawing fails.
 
 On some days a hand-painted scene is posted as well, before the random one (`occasions.py`):
 
-- Birthdays of 144 people: scientists and mathematicians, philosophers and artists. A
+- Birthdays of 143 people: scientists and mathematicians, philosophers and artists. A
   painted portrait inside one of 13 elastic scenes (`strings`, `knot`, `stars`, `ufo`,
   `octopus`, `wormhole`, `branes`, `rose`, `balloon`, `stave`, `clocks`, `coils`,
   `apples`), or in a scene made for that person alone.
@@ -46,14 +46,14 @@ On some days a hand-painted scene is posted as well, before the random one (`occ
 
 | Date | Person | Date | Person |
 | --- | --- | --- | --- |
-| 8 Jan | Stephen Hawking | 28 Jun | Maria Goeppert Mayer |
-| 9 Jan | Simone de Beauvoir | 1 Jul | Gottfried Wilhelm Leibniz |
-| 12 Jan | Maria Prymachenko | 5 Jul | Gerard 't Hooft |
-| 12 Jan | Emmanuel Levinas | 6 Jul | Frida Kahlo |
-| 13 Jan | Paul Feyerabend | 9 Jul | John Archibald Wheeler |
-| 18 Jan | Yoichiro Nambu | 14 Jul | Gustav Klimt |
-| 18 Jan | Gilles Deleuze | 15 Jul | Jacques Derrida |
-| 23 Jan | Hideki Yukawa | 15 Jul | Walter Benjamin |
+| 8 Jan | Stephen Hawking | 23 Jun | Alan Turing |
+| 9 Jan | Simone de Beauvoir | 28 Jun | Maria Goeppert Mayer |
+| 12 Jan | Maria Prymachenko | 1 Jul | Gottfried Wilhelm Leibniz |
+| 12 Jan | Emmanuel Levinas | 5 Jul | Gerard 't Hooft |
+| 13 Jan | Paul Feyerabend | 6 Jul | Frida Kahlo |
+| 18 Jan | Yoichiro Nambu | 9 Jul | John Archibald Wheeler |
+| 18 Jan | Gilles Deleuze | 14 Jul | Gustav Klimt |
+| 23 Jan | Hideki Yukawa | 15 Jul | Jacques Derrida |
 | 23 Jan | David Hilbert | 18 Jul | Robert Hooke |
 | 25 Jan | Joseph-Louis Lagrange | 18 Jul | Thomas Kuhn |
 | 29 Jan | Abdus Salam | 21 Jul | Marshall McLuhan |
@@ -66,58 +66,57 @@ On some days a hand-painted scene is posted as well, before the random one (`occ
 | 23 Feb | Kazymyr Malevych | 5 Aug | Niels Henrik Abel |
 | 3 Mar | Georg Cantor | 8 Aug | Paul Dirac |
 | 4 Mar | George Gamow | 8 Aug | Roger Penrose |
-| 7 Mar | Piet Mondrian | 12 Aug | Erwin Schrödinger |
-| 14 Mar | Albert Einstein | 21 Aug | Mykola Bogolyubov |
-| 14 Mar | Maurice Merleau-Ponty | 21 Aug | Augustin-Louis Cauchy |
-| 21 Mar | Joseph Fourier | 26 Aug | Edward Witten |
-| 21 Mar | Slavoj Žižek | 27 Aug | Georg Wilhelm Friedrich Hegel |
-| 23 Mar | Emmy Noether | 6 Sep | Donna Haraway |
-| 23 Mar | Pierre-Simon Laplace | 7 Sep | Gabriele Veneziano |
-| 26 Mar | Paul Erdős | 10 Sep | Juan Maldacena |
-| 28 Mar | Alexander Grothendieck | 11 Sep | Theodor W. Adorno |
-| 30 Mar | Stefan Banach | 15 Sep | Murray Gell-Mann |
-| 30 Mar | Vincent van Gogh | 17 Sep | Bernhard Riemann |
-| 31 Mar | René Descartes | 18 Sep | Léon Foucault |
-| 1 Apr | Bernard Stiegler | 22 Sep | Nathan Seiberg |
-| 8 Apr | Edmund Husserl | 24 Sep | Mykhailo Ostrohradsky |
-| 9 Apr | Élie Cartan | 26 Sep | Martin Heidegger |
-| 13 Apr | Stanisław Ulam | 27 Sep | Alexander Polyakov |
-| 13 Apr | Jacques Lacan | 29 Sep | Enrico Fermi |
-| 14 Apr | Christiaan Huygens | 2 Oct | Gilbert Simondon |
-| 15 Apr | Leonhard Euler | 4 Oct | Richard Rorty |
-| 22 Apr | Immanuel Kant | 7 Oct | Niels Bohr |
-| 22 Apr | Michael Atiyah | 14 Oct | Hannah Arendt |
-| 23 Apr | Max Planck | 15 Oct | Michel Foucault |
-| 25 Apr | Wolfgang Pauli | 15 Oct | Friedrich Nietzsche |
-| 25 Apr | Felix Klein | 18 Oct | Henri Bergson |
-| 26 Apr | Ludwig Wittgenstein | 19 Oct | Subrahmanyan Chandrasekhar |
-| 28 Apr | Kurt Gödel | 25 Oct | Évariste Galois |
-| 28 Apr | Heorhii Voronyi | 30 Oct | William Thurston |
-| 29 Apr | Henri Poincaré | 31 Oct | Katsushika Hokusai |
-| 30 Apr | Carl Friedrich Gauss | 7 Nov | Marie Skłodowska-Curie |
-| 30 Apr | Félix Guattari | 7 Nov | Albert Camus |
-| 3 May | Steven Weinberg | 8 Nov | Gottlob Frege |
-| 5 May | Søren Kierkegaard | 9 Nov | Imre Lakatos |
-| 7 May | David Hume | 9 Nov | Hermann Weyl |
-| 11 May | Richard Feynman | 11 Nov | Hugh Everett III |
-| 11 May | Salvador Dalí | 12 Nov | Roland Barthes |
-| 12 May | Maryam Mirzakhani | 20 Nov | Benoit Mandelbrot |
-| 16 May | Joseph Polchinski | 22 Nov | John Schwarz |
-| 18 May | Bertrand Russell | 24 Nov | Baruch Spinoza |
-| 22 May | Michael Green | 2 Dec | Maryna Viazovska |
-| 23 May | Edward Lorenz | 3 Dec | Hryhorii Skovoroda |
-| 29 May | Peter Higgs | 5 Dec | Werner Heisenberg |
-| 1 Jun | Kip Thorne | 10 Dec | Ada Lovelace |
-| 6 Jun | Aleksandr Lyapunov | 10 Dec | Carl Gustav Jacob Jacobi |
-| 13 Jun | James Clerk Maxwell | 15 Dec | Freeman Dyson |
-| 13 Jun | John Forbes Nash Jr. | 16 Dec | Wassily Kandinsky |
-| 16 Jun | Leonard Susskind | 17 Dec | Sophus Lie |
-| 18 Jun | Jürgen Habermas | 22 Dec | Srinivasa Ramanujan |
-| 19 Jun | Blaise Pascal | 22 Dec | Jean-Michel Basquiat |
-| 21 Jun | Jean-Paul Sartre | 25 Dec | Isaac Newton |
-| 22 Jun | Bruno Latour | 26 Dec | John Horton Conway |
-| 22 Jun | Hermann Minkowski | 27 Dec | Johannes Kepler |
-| 23 Jun | Alan Turing | 28 Dec | John von Neumann |
+| 7 Mar | Piet Mondrian | 21 Aug | Mykola Bogolyubov |
+| 14 Mar | Albert Einstein | 21 Aug | Augustin-Louis Cauchy |
+| 14 Mar | Maurice Merleau-Ponty | 26 Aug | Edward Witten |
+| 21 Mar | Joseph Fourier | 27 Aug | Georg Wilhelm Friedrich Hegel |
+| 21 Mar | Slavoj Žižek | 6 Sep | Donna Haraway |
+| 23 Mar | Emmy Noether | 7 Sep | Gabriele Veneziano |
+| 23 Mar | Pierre-Simon Laplace | 10 Sep | Juan Maldacena |
+| 26 Mar | Paul Erdős | 11 Sep | Theodor W. Adorno |
+| 28 Mar | Alexander Grothendieck | 15 Sep | Murray Gell-Mann |
+| 30 Mar | Stefan Banach | 17 Sep | Bernhard Riemann |
+| 30 Mar | Vincent van Gogh | 18 Sep | Léon Foucault |
+| 31 Mar | René Descartes | 22 Sep | Nathan Seiberg |
+| 1 Apr | Bernard Stiegler | 24 Sep | Mykhailo Ostrohradsky |
+| 8 Apr | Edmund Husserl | 26 Sep | Martin Heidegger |
+| 9 Apr | Élie Cartan | 27 Sep | Alexander Polyakov |
+| 13 Apr | Stanisław Ulam | 29 Sep | Enrico Fermi |
+| 13 Apr | Jacques Lacan | 2 Oct | Gilbert Simondon |
+| 14 Apr | Christiaan Huygens | 4 Oct | Richard Rorty |
+| 15 Apr | Leonhard Euler | 7 Oct | Niels Bohr |
+| 22 Apr | Immanuel Kant | 14 Oct | Hannah Arendt |
+| 22 Apr | Michael Atiyah | 15 Oct | Michel Foucault |
+| 23 Apr | Max Planck | 15 Oct | Friedrich Nietzsche |
+| 25 Apr | Wolfgang Pauli | 18 Oct | Henri Bergson |
+| 25 Apr | Felix Klein | 19 Oct | Subrahmanyan Chandrasekhar |
+| 26 Apr | Ludwig Wittgenstein | 25 Oct | Évariste Galois |
+| 28 Apr | Kurt Gödel | 30 Oct | William Thurston |
+| 28 Apr | Heorhii Voronyi | 31 Oct | Katsushika Hokusai |
+| 29 Apr | Henri Poincaré | 7 Nov | Marie Skłodowska-Curie |
+| 30 Apr | Carl Friedrich Gauss | 7 Nov | Albert Camus |
+| 30 Apr | Félix Guattari | 8 Nov | Gottlob Frege |
+| 3 May | Steven Weinberg | 9 Nov | Imre Lakatos |
+| 5 May | Søren Kierkegaard | 9 Nov | Hermann Weyl |
+| 7 May | David Hume | 11 Nov | Hugh Everett III |
+| 11 May | Richard Feynman | 12 Nov | Roland Barthes |
+| 11 May | Salvador Dalí | 20 Nov | Benoit Mandelbrot |
+| 12 May | Maryam Mirzakhani | 22 Nov | John Schwarz |
+| 16 May | Joseph Polchinski | 24 Nov | Baruch Spinoza |
+| 18 May | Bertrand Russell | 2 Dec | Maryna Viazovska |
+| 22 May | Michael Green | 3 Dec | Hryhorii Skovoroda |
+| 23 May | Edward Lorenz | 5 Dec | Werner Heisenberg |
+| 29 May | Peter Higgs | 10 Dec | Ada Lovelace |
+| 1 Jun | Kip Thorne | 10 Dec | Carl Gustav Jacob Jacobi |
+| 6 Jun | Aleksandr Lyapunov | 15 Dec | Freeman Dyson |
+| 13 Jun | James Clerk Maxwell | 16 Dec | Wassily Kandinsky |
+| 13 Jun | John Forbes Nash Jr. | 17 Dec | Sophus Lie |
+| 16 Jun | Leonard Susskind | 22 Dec | Srinivasa Ramanujan |
+| 18 Jun | Jürgen Habermas | 22 Dec | Jean-Michel Basquiat |
+| 19 Jun | Blaise Pascal | 25 Dec | Isaac Newton |
+| 21 Jun | Jean-Paul Sartre | 26 Dec | John Horton Conway |
+| 22 Jun | Bruno Latour | 27 Dec | Johannes Kepler |
+| 22 Jun | Hermann Minkowski | 28 Dec | John von Neumann |
 
 People born on the same day get a post each, and so does a festival that falls on a
 birthday. Newton and Hooke are listed by the calendar then used in England, Leibniz
@@ -149,6 +148,8 @@ When Easter meets another festival, Easter wins.
 | 21 Jun | Fête de la Musique | `stave` |
 | 2 Jul | World UFO Day | `ufo` |
 | 5 Jul | Newton's Principia, 1687 | `apples` with Newton |
+| 17 Feb | Cat Day in much of Europe | `kittens`, drawn |
+| 8 Aug | International Cat Day, next to two birthdays | `cats`, from photographs |
 | 8 Oct | World Octopus Day | `octopus` |
 | 21 Nov | First free balloon flight with people, 1783 | `balloon` |
 | 25 Nov | Einstein's field equations, 1915 | `wormhole` with Einstein |
@@ -156,6 +157,25 @@ When Easter meets another festival, Easter wins.
 | Any Friday the 13th | | `stars` |
 
 A festival takes the place of a themed day; a birthday on one gets a post of its own.
+
+Of the philosophers of antiquity only Marcus Aurelius has a known birthday, 26 April. The
+others get a day that suits them, each year, even next to a festival:
+
+| Date | Philosopher | Why then |
+| --- | --- | --- |
+| 11 Feb | Hypatia | Day of Women and Girls in Science |
+| 20 Mar | Epicurus | Day of Happiness; his friends feasted on every 20th |
+| 22 Mar | Heraclitus | World Water Day: the same river twice |
+| 4 Apr | Diogenes | World Stray Animals Day: the philosopher called a dog |
+| First Sunday of May | Democritus | World Laughter Day |
+| 20 May | Socrates | About the 6th of Thargelion, his birthday by tradition |
+| 21 May | Plato | The day after, the 7th of Thargelion |
+| 23 May | Zeno of Elea | World Turtle Day |
+| 28 May | Thales | The eclipse of 585 BC |
+| 22 Jul | Archimedes | Pi Approximation Day, 22/7 |
+| 1 Oct | Pythagoras | World Vegetarian Day |
+| 4 Oct | Aristotle | World Animal Day |
+| 17 Dec | Seneca | Saturnalia |
 
 Birthday and winter scenes are drawn at random from the day's family. Half of the
 time a birthday scene is taken from the person's own subject instead (`THEMES` in
@@ -199,6 +219,128 @@ Nine thinkers have scenes in techniques of their own too (`thinkers.py`, `phosph
 | `armageddon` | Von Neumann | Phosphor screen of a cold war computer: his dream of a first strike on Moscow |
 | `rhizome` | Guattari | Four-colour ballpoint in an exercise book: a net of desiring machines, no formulas |
 | `television` | Baudrillard | Hyperrealism: his portrait moves behind the sets on the same springs, every set copies the one before |
+
+Many more people have a file each in `own/`, named like the person: a thought, an
+episode or a joke of theirs in a technique that suits it. `own/__init__.py` says how to add one.
+
+| Scene | Idea |
+| --- | --- |
+| `hawking` | A party for time travellers |
+| `beauvoir` | A café table |
+| `levinas` | The face of the other |
+| `nambu` | Broken symmetry |
+| `deleuze` | The Baroque house and its folds |
+| `yukawa` | Two dolls that toss a ball |
+| `hilbert` | A hotel with no end of rooms |
+| `lagrange` | A book of mechanics without a single figure |
+| `salam` | Tiles as a net of springs: every spring belongs to a star and to a cross |
+| `weil` | Gravity and grace on one balance, scratched out of black |
+| `greene` | Mirror symmetry: two Calabi-Yau shapes and two strings with the same note, Art Deco |
+| `galileo` | Lamps of a cathedral timed by a pulse, a page of a notebook |
+| `gross` | Quarks in an elastic bag, chalk on asphalt |
+| `boltzmann` | Entropy as a pinball machine with a true counter |
+| `schopenhauer` | Porcupines in the cold |
+| `cantor` | Middle thirds cut out of painted paper: the length shrinks, the points stay ∞ |
+| `gamow` | Cover of a thriller: a kayak tunnels through a wave |
+| `merleau` | Two hands that touch, printed with the skin of a finger |
+| `fourier` | His face drawn by turning circles with a red-hot point; springs add up to a square wave |
+| `zizek` | A shopping channel on tape: coffee without milk, coffee without cream |
+| `noether` | A kaleidoscope, and a ring of kinetic and elastic energy that never opens |
+| `laplace` | An astronomical clock; the demon sees the pendulum's true future and yawns |
+| `erdos` | A suitcase lid with stickers: my brain is open |
+| `grothendieck` | The rising sea opens a nut, watercolour |
+| `banach` | One goose taken apart into five sets and put together as two, pencil on marble |
+| `descartes` | A fly on Delft tiles and its two coordinates |
+| `einstein` | The happiest thought: a lift without windows falls and lands on a spring, a cutaway lithograph |
+| `stiegler` | A prison cell where a book bends the bars and its letters leave as birds, stencils on concrete |
+| `husserl` | The world in brackets: blurred outside, only what appears inside |
+| `cartan` | A cart that is a moving frame reads the curvature of its road, intarsia |
+| `lacan` | A photomontage in pieces on springs and whole in the mirror; Borromean rings |
+| `ulam` | A boring talk and the spiral of primes, felt pens on elastic graph paper |
+| `euler` | Seven bridges of Königsberg, a walker stuck after six; an engraved map |
+| `atiyah` | The index theorem as a living cantilever, a blueprint |
+| `kant` | A porcelain clock: every house he passes gets the right time |
+| `planck` | The ultraviolet catastrophe as a comic strip: he cuts the light to pieces, the stove purrs and the cat sleeps; after Lichtenstein |
+| `klein` | A blown glass bottle whose walker comes back on the other side |
+| `godel` | A sentence without a proof bites its own tail, and his glasses show him with glasses; after Basquiat |
+| `poincare` | The hyperbolic plane in one disc: he and the omnibus take turns in tiles with springs for sides, after Escher |
+| `gauss` | A banknote of seventeen: coins fall through a net of springs and pile up into his bell curve; steel engraving |
+| `weinberg` | Bosons all alike, quick and hot, until it cools and the thick stuff makes W and Z fat, while the photon flies on; his red Camaro, painted as the hot rods of Ed Roth |
+| `kierkegaard` | His dozen pseudonyms as jumping jacks with one face, every limb a double pendulum; his own string is cut, and he does not fall; Danish cut paper |
+| `hume` | The self as a bundle of perceptions: a curtain of sixty bead chains makes his face, billiard balls tear it apart, and behind it there is only a dog in an armchair |
+| `feynman` | One samba dancer leaves the gate, thirty take every path, one arrives; he beats the frying pan as he did in Rio; a cordel woodcut |
+| `mirzakhani` | Surfaces cut into pairs of pants, which hang on the line, jump down and sew themselves together; her daughter's wax crayon |
+| `polchinski` | Open strings stand with their ends on a horizon and burn the astronaut who falls in; a yarn picture of the Huichol |
+| `russell` | A mobile of mobiles is hung on itself and comes down on his head; wire and painted tin after Calder |
+| `green` | 496 pendulums of coloured glass in a thunderstorm, until left and right become mirror images and the discord cancels |
+| `higgs` | A crowd clings to him until he can hardly move, and a boy on a bicycle rides through at full speed; Edinburgh after L. S. Lowry |
+| `heisenberg` | Outside Munich, in a black hat, after Breaking Bad: the Haigerloch reactor of 1945, uranium cubes on chains, swings on a huge double pendulum and keeps taking his hat; the last one underneath is Bavarian. A playing card |
+| `lovelace` | A loom made of double pendulums weaves her portrait, with a moustache by mistake; the moustache comes loose, the bug is unpicked. Figured silk |
+| `jacobi` | He told everyone to invert, always invert: the Jack of hearts with four double pendulums on his corners turns over when nobody expects it, and the table with him. A playing card |
+| `dyson` | The night bus of 1948: the pictures of Feynman and the formulas of Schwinger swing from the straps, every bump shakes them, and at the last one they turn out to be the same; along the road the wires are photons. After the Tōkaidō prints of Hiroshige |
+| `lie` | A centipede puts on socks and shoes, half of them in the wrong order, which is not the same, and off he goes on twenty double pendulums. Norwegian rosemaling |
+| `seneca` | Nero plays the lyre and every note, louder than the last, sends rings over the mosaic and sets the grapes, the mask and the lamps swinging; Seneca waits, and in the end it is Nero who falls to pieces. A Roman floor |
+| `ramanujan` | Weights 1, 2, 3 and so on are hung on a spring balance: the needle stops at −1/12, and twenty-one double pendulums fall upwards. Indian lorry painting |
+| `kepler` | His mother, tried as a witch, flies by his laws and sweeps equal areas with her broom; the cat and the cauldron swing below, and the wig of the judge nearly flies along. A Halloween postcard of 1910 |
+| `pythagoras` | Beans out of their pods chase him along the wall while the strings of 12, 9, 8 and 6 go wild; an Etruscan fresco |
+| `simondon` | An engine and his own head in parts on springs, which draw together until both run; a page of a workshop manual |
+| `aristotle` | Heavy falls no faster: an elephant and a mouse hit the drums on the same beat; a photocopied post-punk poster |
+| `bohr` | A cubist canvas on springs: every leap of an electron shakes its planes, and either he or the horse has the pipe |
+| `arendt` | Clerks nod and stamp until the smoke of her cigarette reaches them as a question; one line and rubber stamps, after Steinberg |
+| `nietzsche` | He and the abyss scream at each other, both with a moustache; after Munch's Scream |
+| `bergson` | Watches race and fingers drum, but one must wait until the sugar melts; Futurism, after Balla |
+| `chandrasekhar` | A white dwarf shrinks with every meal and becomes a black hole over Eddington's hat; a cosmic comic after Kirby |
+| `galois` | Five roots change places while the candle burns and the equation stays; a print from Épinal |
+| `thurston` | The eight geometries on a catwalk and an orange that peels into a dress; fashion sketches on pattern paper |
+| `veneziano` | He rows under lamps of Murano glass, all double pendulums, and the old formula's author, Euler, looks up from the water; gold glass mosaic |
+| `maldacena` | What falls about in the tin on double rods is written on its label: the deeper, the wider its stain outside; silkscreen after Warhol |
+| `adorno` | Twelve tones take turns under equal hats until a red cat with a saxophone blows them off the stave and the metronomes go mad; a printed score |
+| `gellmann` | Fishing for one quark, always getting two ducks more; an 8-bit game |
+| `riemann` | Space is what the balls behind it make of it: double pendulums stretch a sheet of coloured cells with his face in it, and ants walk straight ahead; after Vasarely |
+| `seiberg` | One portrait of two threads, electric rays or magnetic rings: when a kitten tangles one, the other is calm; thread on nails |
+| `ostrogradsky` | Modern Kharkiv hangs him over the park in neon, in a track suit, by a wheel of double pendulums and a fountain that gives as much as runs over; the current goes off and comes back |
+| `heidegger` | Everybody is thrown into the world, arms and legs flying, and bounces off his head; expressionist woodcut |
+| `polyakov` | A sum over surfaces between two loops of string, with no hole, one, two; marbled paper |
+| `fermi` | Goldfish cool the neutrons, a pile of 48 double pendulums goes critical, he counts scraps of paper, and overhead runs the chain of Fermi, Pasta, Ulam and Tsingou; after Depero |
+| `thorne` | Shakes a kilim whose woven knots are masses on springs: two black holes spiral in, merge and send gravitational waves out to the tassels |
+| `lyapunov` | Forty matchsticks, all double pendulums, dance alike; he who strays from his shadow catches fire and burns down; a matchbox label |
+| `maxwell` | His demon sorts seventy-six balls while half of his beard freezes and half burns; three-colour projection |
+| `nash` | Eighty prisoners betray each other without end until they band together in threes; Nash is the third for the last two; cut paper |
+| `susskind` | Twelve things, each one closed string, unravel into a black hole, are wound round the horizon, stirred as coarse grains and given back |
+| `habermas` | A crowd round one table, each beating his own time, listens until it falls into step; after Keith Haring |
+| `pascal` | A court card, Heaven above and the other place below, with coins that fall for ever towards the bar between |
+| `sartre` | Nausea: waiters, lamps, cups and the chestnut root begin to sway and exist; a flat Paris poster |
+| `latour` | A black box: a door slams and he flies apart into springs, screws, a sheep and a train; it takes two attempts to assemble him, and one screw is left over |
+| `minkowski` | Two twins, one crooked way and one beard: op art |
+| `turing` | A factory of belts and arms runs a real Turing machine, the four-state busy beaver, while bugs attack; his face is lamps |
+| `goeppert` | A ballroom from above: waltzing couples fill the shells up to 2, 8, 20, 28, 50, 82; Art Deco |
+| `curie` | A dancer asks for a dress of radium: too dear, so she dances all the same, and whatever Marie touches glows; luminous paint |
+| `camus` | Sisyphus scores; then come five of him, dozens of balls, oranges, a dog and gulls, and Camus keeps goal; an airbrushed poster of Algiers |
+| `frege` | Venus swings behind the Sun and comes out under her other name, and the owl and the cock love the same lady; after Alphonse Mucha |
+| `weyl` | An endless spiral where every ruler is one metre and mouse and elephant are equals, until in 1929 the scale turns into a colour; a cocoa tin |
+| `lakatos` | A rabbit and a snail besiege a castle, and only the belt of shields is ever mended; an illuminated manuscript |
+| `everett` | A crowd of worlds on springs swings as one picture of him, then they lose touch, and in one of them Bohr agrees; tinted home movie |
+| `barthes` | The masked Author wrestles the Reader, who is busy reading; the Author is dead and turns out to be Barthes; a letterpress fight bill |
+| `schwarz` | Ten years on strings to an empty house with one uninvited graviton, until 496 − 496 = 0; scratchboard |
+| `spinoza` | Two spiders in ruffs fence for a fly on the one web that carries them all, and he laughs; a Dutch flower piece |
+| `leibniz` | Who was first, he or Newton: two heads of one butter biscuit |
+| `thooft` | The black hole that ate a cow and then the professor, and gave everything back mixed up |
+| `wheeler` | One electron everywhere, and a Wheeler in every wormhole |
+| `derrida` | The cat looks at him in the bath, corrects his spelling, and the letters get loose |
+| `mcluhan` | One man behind nine screens, and no two media agree about him |
+| `popper` | Theories are balloons, and he has got Wittgenstein's poker |
+| `bell` | A pinball machine in two halves: the maximum is 2, until it tilts at 2.83 |
+| `strominger` | Soft hair for a bald black hole, far too much of it |
+| `vafa` | He sows theories from a flying carpet: the swampland dragons swallow most, three take root; he is drawn by the same brush as the dragons, after a Persian miniature |
+| `hamilton` | Every sign he cuts into Broom Bridge hatches vermin of the scribes, and i, j, k bite each other by the tail; his wife waits; an evangelist of the Book of Kells |
+| `abel` | The roots of 2nd, 3rd and 4th degree get caught under radicals, the five of the quintic break out and wreck the stamp album; the letter from Berlin comes too late |
+| `dirac` | The world is one line; he fishes an electron out of the full sea, it kicks out a crowd of others, and all fall back into their holes in flashes |
+| `penrose` | Kittens unroll toilet paper with his tiling from an impossible triangle until he is wrapped up too; he is cut out like the kitten; op art |
+| `bogolyubov` | After Mykola Storozhenko's mosaic at the institute in Kyiv: each of the thousands of stones is an oscillator on springs that are never drawn; the wall, held at its edges like a drum, is let go once and swings freely, and things differ by how the stones are laid, so waves run through the regular rows and scatter in the irregular ones |
+| `cauchy` | He buries the Academy in papers, Abel's memoir included, until the limit of four pages; he unrolls page 1 of 4; a crayon lithograph after Daumier |
+| `witten` | Five string theories and the eleventh dimension each swear to be the real one, and turn out to be one print; after Warhol |
+| `hegel` | Kant, Schopenhauer and Kierkegaard beat each other as his puppets, and Marx turns the whole booth upside down; then the owl flies; a penny print |
+| `rorty` | The mirror of nature breaks at one tap and every piece has its own word for the same tree; Memphis design |
 
 Bosch's birthday is unknown, and Horndeski's is not confirmed well enough, so these
 two only appear on Sundays.
@@ -310,6 +452,8 @@ MPLBACKEND=Agg OPENBLAS_NUM_THREADS=1 python tests/parallel.py
 - `paper_look.py` — the ordinary scenes drawn on white paper
 - `artists.py` — scenes in the techniques of particular artists
 - `thinkers.py` — seven thinkers in techniques made for them
+- `bouncing.py` — crowds of jumping things and bent or turned drawing for the scenes in `own/`
+- `oscillators.py` — swarms of double pendulums, nets of springs and elastic sheets for the scenes in `own/`
 - `phosphor.py` — von Neumann's dream drawn by a beam on a phosphor screen
 - `hyperreal.py` — Baudrillard and his television sets as a hyperrealist painting
 - `still_life.py` — the modelled things in it: sets, microphone, cup, ashtray, ball, springs

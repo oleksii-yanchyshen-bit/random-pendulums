@@ -1,4 +1,4 @@
-"""Everybody who has a portrait, from the four tables beside this file.
+"""Everybody who has a portrait, from the five tables beside this file.
 
 ``LOOKS`` has the hair and the clothes. ``CHARACTER`` is what makes the face: the lengths
 of its three parts (forehead, nose, below the nose), its widths from the skull down to
@@ -6,7 +6,7 @@ the chin, how the head is turned and tilted, and the features that a caricature 
 exaggerate. What a person leaves out comes from ``DEFAULTS``.
 """
 
-from . import mathematicians, painters, philosophers, physicists
+from . import ancients, mathematicians, painters, philosophers, physicists
 
 DEFAULTS = dict(
     skin="#e6b08a",
@@ -63,6 +63,6 @@ DEFAULTS = dict(
     fuzz=0,
 )
 
-_GROUPS = (physicists, mathematicians, philosophers, painters)
+_GROUPS = (physicists, mathematicians, philosophers, painters, ancients)
 LOOKS = {name: look for group in _GROUPS for name, look in group.LOOKS.items()}
 CHARACTER = {name: face for group in _GROUPS for name, face in group.CHARACTER.items()}

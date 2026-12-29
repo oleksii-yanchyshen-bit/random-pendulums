@@ -21,6 +21,11 @@ class Person:
     born: date | None            # None if the day is not public
     note: str
     died: date | None = None
+    years: str = ""              # of the ancients, whose dates are lost
+
+    @property
+    def alive(self) -> bool:
+        return not (self.died or self.years)
 
 
 # Birth dates as given by Wikipedia, checked against Wikidata in December 2026.
@@ -145,8 +150,6 @@ PEOPLE = {
                     "The golden phase.", date(1918, 2, 6)),
     "penrose": Person("Roger Penrose", date(1931, 8, 8),
                       "Singularities, twistors and tilings that never repeat."),
-    "schrodinger": Person("Erwin Schrödinger", date(1887, 8, 12),
-                          "The wave equation, and a cat.", date(1961, 1, 4)),
     "bohr": Person("Niels Bohr", date(1885, 10, 7),
                    "The quantum atom, and complementarity.", date(1962, 11, 18)),
     "arendt": Person("Hannah Arendt", date(1906, 10, 14),
@@ -289,8 +292,6 @@ PEOPLE = {
                       "Phenomenology of Perception: the hand that touches is touched.", date(1961, 5, 3)),
     "adorno": Person("Theodor W. Adorno", date(1903, 9, 11),
                      "Negative Dialectics, twelve tones and a grudge against jazz.", date(1969, 8, 6)),
-    "benjamin": Person("Walter Benjamin", date(1892, 7, 15),
-                       "The aura of a work of art, and the angel of history.", date(1940, 9, 26)),
     "simondon": Person("Gilbert Simondon", date(1924, 10, 2),
                        "Individuation, and how technical objects come to exist.", date(1989, 2, 7)),
     "lacan": Person("Jacques Lacan", date(1901, 4, 13),
@@ -307,6 +308,34 @@ PEOPLE = {
                        "Anti-Oedipus with Deleuze, desiring machines and three ecologies.", date(1992, 8, 29)),
     # Only the year of birth is public, so there is no birthday; see DAYS.
     "han": Person("Byung-Chul Han", None, "The Burnout Society, and the scent of time."),
+    # Of the ancients only Marcus Aurelius has a birthday we know; the others get a day in DAYS.
+    "socrates": Person("Socrates", None, "I know that I know nothing; he asked, and others wrote it down.",
+                       years="c. 470–399 BC"),
+    "plato": Person("Plato", None, "Forms, shadows on the wall of a cave, and the Academy.",
+                    years="c. 427–348 BC"),
+    "aristotle": Person("Aristotle", None, "Logic, four causes, and a careful look at every animal he could find.",
+                        years="384–322 BC"),
+    "heraclitus": Person("Heraclitus", None, "Everything flows; harmony is a tension, as in a bow and a lyre.",
+                         years="c. 500 BC"),
+    "thales": Person("Thales of Miletus", None, "All is water; and there is a reason behind an eclipse.",
+                     years="c. 625–545 BC"),
+    "pythagoras": Person("Pythagoras", None, "Number, harmony, and no beans.",
+                         years="c. 570–495 BC"),
+    "archimedes": Person("Archimedes", None, "The lever, floating bodies and 223/71 < π < 22/7.",
+                         years="c. 287–212 BC"),
+    "zeno": Person("Zeno of Elea", None, "Achilles never catches the tortoise.",
+                   years="c. 490–430 BC"),
+    "diogenes": Person("Diogenes of Sinope", None, "Lived in a jar and looked for a human being with a lamp by day.",
+                       years="c. 404–323 BC"),
+    "epicurus": Person("Epicurus", None, "Pleasure is a quiet garden with friends; and atoms swerve.",
+                       years="341–270 BC"),
+    "democritus": Person("Democritus", None, "Atoms and the void; the laughing philosopher.",
+                         years="c. 460–370 BC"),
+    "hypatia": Person("Hypatia of Alexandria", None, "Taught mathematics, astronomy and Plato to all who came.",
+                      years="c. 360–415"),
+    "seneca": Person("Seneca", None, "Life is long enough if you know how to use it.",
+                     years="c. 4 BC – AD 65"),
+    "aurelius": Person("Marcus Aurelius", date(121, 4, 26), "Meditations: notes to himself, from a tent.", date(180, 3, 17)),
 }
 
 
@@ -324,6 +353,20 @@ THEMES = {
     "veneziano": ("stave", "strings"),
     "maldacena": ("wormhole", "branes"),
     "schwarz": ("stave", "strings"),
+    "aurelius": ("clocks",),
+    "socrates": ("knot",),
+    "plato": ("branes",),
+    "aristotle": ("balloon",),
+    "heraclitus": ("strings",),
+    "thales": ("wormhole",),
+    "pythagoras": ("stave",),
+    "archimedes": ("balloon",),
+    "zeno": ("coils",),
+    "diogenes": ("ufo",),
+    "epicurus": ("apples",),
+    "democritus": ("apples",),
+    "hypatia": ("rose",),
+    "seneca": ("clocks",),
     "newton": ("apples",),
     "huygens": ("clocks",),
     "hooke": ("coils",),
@@ -360,7 +403,6 @@ THEMES = {
     "latour": ("octopus",),
     "turing": ("knot",),
     "penrose": ("stars", "wormhole"),
-    "schrodinger": ("strings",),
     "bohr": ("strings",),
     "arendt": ("balloon",),
     "chandrasekhar": ("ufo",),
@@ -421,7 +463,6 @@ THEMES = {
     "heidegger": ("clocks",),
     "merleau": ("rose",),
     "adorno": ("stave",),
-    "benjamin": ("balloon",),
     "simondon": ("coils",),
     "lacan": ("knot",),
     "barthes": ("strings",),
@@ -430,8 +471,24 @@ THEMES = {
     "mcluhan": ("strings", "ufo"),
 }
 
-# Birthdays that share their day with a festival: that festival's scene, with a portrait.
-SHARED = {"einstein": "pi_day"}
+# People with a file of their own in ``own/``; the scene is called like the person.
+OWN_SCENES = (
+    "hawking", "beauvoir", "levinas", "nambu", "deleuze", "yukawa", "hilbert", "lagrange", "salam",
+    "weil", "greene", "galileo", "gross", "boltzmann", "schopenhauer",
+    "cantor", "gamow", "merleau", "fourier", "zizek", "noether", "laplace", "erdos", "grothendieck", "banach", "descartes",
+    "einstein", "stiegler", "husserl", "cartan", "lacan", "ulam", "euler", "atiyah", "kant", "planck",
+    "klein", "godel", "poincare", "gauss",
+    "weinberg", "kierkegaard", "hume", "feynman", "mirzakhani", "polchinski", "russell", "green", "higgs",
+    "heisenberg", "lovelace", "jacobi", "dyson", "lie", "seneca", "ramanujan", "kepler",
+    "pythagoras", "simondon", "aristotle", "bohr", "arendt", "nietzsche", "bergson", "chandrasekhar", "galois", "thurston",
+    "veneziano", "maldacena", "adorno", "gellmann", "riemann", "seiberg", "ostrogradsky", "heidegger", "polyakov", "fermi",
+    "thorne", "lyapunov", "maxwell", "nash", "susskind", "habermas", "pascal",
+    "sartre", "latour", "minkowski", "turing", "goeppert",
+    "curie", "camus", "frege", "weyl", "lakatos", "everett", "barthes", "schwarz", "spinoza",
+    "leibniz", "thooft", "wheeler", "derrida", "mcluhan", "popper", "bell", "strominger",
+    "vafa", "hamilton", "abel", "dirac", "penrose", "bogolyubov", "cauchy", "witten", "hegel",
+    "rorty",
+)
 
 # People who always get the scene made for them. Those of the philosophers are
 # also drawn in a style of their own, see styles.py, thinkers.py and hyperreal.py.
@@ -465,6 +522,7 @@ SIGNATURE = {
     "pauli": "exclusion",
     "neumann": "armageddon",
     "guattari": "rhizome",
+    **{name: name for name in OWN_SCENES},
 }
 
 
@@ -511,6 +569,7 @@ class Day:
     words: str
     scene: str
     person: str | None = None    # whose portrait goes into the scene
+    always: bool = False         # comes next to a festival or two birthdays too
 
 
 def _on(month: int, day: int) -> Callable[[date], bool]:
@@ -539,7 +598,50 @@ DAYS = {
                       "wormhole", "einstein"),
     "quantum": Day(_on(12, 14), "⚛️ On this day in 1900 Planck's quantum was born.", "strings"),
     "friday_13": Day(lambda d: d.day == 13 and d.weekday() == 4, "🖤 Friday the 13th.", "stars"),
+    "cats": Day(_on(8, 8), "🐈 Happy International Cat Day!", "cats", always=True),
+    "kittens": Day(_on(2, 17), "🐈 Happy Cat Day! Much of Europe keeps it today.", "kittens", always=True),
+    # Philosophers of antiquity. These come out next to a festival too.
+    "heraclitus_day": Day(_on(3, 22),
+                         "💧 Happy World Water Day! Heraclitus (c. 500 BC): you cannot step twice into the same river.",
+                         "strings", "heraclitus"),
+    "epicurus_day": Day(_on(3, 20),
+                       "🌿 Happy Day of Happiness! It falls on the 20th, the day the friends of Epicurus (341–270 BC) feasted every month.",
+                       "hammock", "epicurus"),
+    "hypatia_day": Day(_on(2, 11),
+                      "📐 Today is the Day of Women and Girls in Science. Hypatia of Alexandria (c. 360–415) taught mathematics and astronomy.",
+                      "rose", "hypatia"),
+    "diogenes_day": Day(_on(4, 4),
+                       "🐕 World Stray Animals Day. Diogenes (c. 404–323 BC) lived in a jar and was proud to be called a dog.",
+                       "hammock", "diogenes"),
+    "democritus_day": Day(lambda d: d.month == 5 and d.day <= 7 and d.weekday() == 6,
+                         "😂 Happy World Laughter Day! Democritus (c. 460–370 BC): atoms, the void, and a good laugh.",
+                         "apples", "democritus"),
+    "socrates_day": Day(_on(5, 20),
+                       "❓ The ancients kept the birthday of Socrates (c. 470–399 BC) in these days, on the 6th of Thargelion. Or did they?",
+                       "knot", "socrates"),
+    "plato_day": Day(_on(5, 21),
+                    "🕯️ The ancients kept the birthday of Plato (c. 427–348 BC) a day after that of Socrates, on the 7th of Thargelion.",
+                    "branes", "plato"),
+    "zeno_day": Day(_on(5, 23),
+                   "🐢 Happy World Turtle Day! Zeno of Elea (c. 490–430 BC): Achilles is still running.",
+                   "coils", "zeno"),
+    "thales_day": Day(_on(5, 28),
+                     "🌘 On this day in 585 BC the Sun went dark over a battle. They say Thales had foretold it.",
+                     "wormhole", "thales"),
+    "archimedes_day": Day(_on(7, 22),
+                         "🛁 Happy Pi Approximation Day! 22/7 comes from Archimedes (c. 287–212 BC).",
+                         "balloon", "archimedes"),
+    "pythagoras_day": Day(_on(10, 1),
+                         "🥕 Happy World Vegetarian Day! For ages it was called the Pythagorean diet. Pythagoras (c. 570–495 BC) skipped beans too.",
+                         "pythagoras", "pythagoras"),
+    "aristotle_day": Day(_on(10, 4),
+                        "🐾 Happy World Animal Day! Aristotle (384–322 BC) described hundreds of them.",
+                        "aristotle", "aristotle"),
+    "seneca_day": Day(_on(12, 17),
+                     "🕰️ Io Saturnalia! Seneca (c. 4 BC – AD 65) wrote of these days, and of the shortness of life.",
+                     "seneca", "seneca"),
 }
+ANCIENTS = {day.person for day in DAYS.values() if day.person and PEOPLE[day.person].years}
 
 # Sundays take these in turn, so none comes back sooner than in 21 weeks.
 SUNDAYS = ("hammock", "basquiat", "octopus", "dali", "balloon", "bosch", "varenyky",
@@ -563,15 +665,15 @@ class Occasion:
 
 def occasions_for(day: date) -> list[Occasion]:
     """What the day is for. Everything that falls on it gets a post of its own."""
-    found = [Occasion("birthday", key, SHARED.get(key)) for key, person in PEOPLE.items()
+    found = [Occasion("birthday", key) for key, person in PEOPLE.items()
              if person.born and (person.born.month, person.born.day) == (day.month, day.day)]
-    shared = {o.festival for o in found}
     for name, (when, _) in FESTIVALS.items():
-        if name not in shared and day == (when(day.year) if callable(when) else date(day.year, *when)):
+        if day == (when(day.year) if callable(when) else date(day.year, *when)):
             found.append(Occasion("festival", festival=name))
             break                            # Easter can meet 12 April: one festival a day
-    else:                                    # two posts a day are enough
-        found += [] if len(found) > 1 else [Occasion("day", d.person, name) for name, d in DAYS.items() if d.when(day)][:1]
+    busy = len(found) > 1 or any(o.kind == "festival" for o in found)
+    found += [Occasion("day", d.person, name) for name, d in DAYS.items()
+              if d.when(day) and (not busy or d.always or d.person in ANCIENTS)][:1]
     if not found and ((day.month, day.day) >= (12, 24) or (day.month, day.day) <= (1, 7)):
         found.append(Occasion("holiday"))
     if not found and day.weekday() == 6:
@@ -595,7 +697,6 @@ def greeting(occasion: Occasion | None, person: str | None) -> str:
     if not (occasion and occasion.kind == "birthday"):
         return f"{p.name}\n{p.note}\n"
     born = f"{p.born.day} {p.born:%B %Y}"
-    if p.died:
-        also = FESTIVALS[occasion.festival][1] + "\n" if occasion.festival else ""
-        return f"Born on this day: {p.name} ({p.born.year}–{p.died.year})\n{p.note}\n{also}"
+    if not p.alive:
+        return f"Born on this day: {p.name} ({p.born.year}–{p.died.year})\n{p.note}\n"
     return f"🎂 Happy birthday, {p.name}!\nBorn {born}. {p.note}\n"

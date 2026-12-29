@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from .hair import _beard, _hair_back, _hair_front, _mane, _moustache, _stache
+from .hair import _beard, _flowing, _hair_back, _hair_front, _mane, _moustache, _stache
 from .head import _Head, _tint
 from .people import CHARACTER, DEFAULTS, LOOKS
 from .wear import _clothes, _cowboy_hat, _headwear, _jabot, _turban
@@ -362,6 +362,8 @@ def _generic(p, c, r, rot, gap, look, t, name, body):
                 a=s["shadow"],
             )
     if s["beard"]:
+        if s.get("flow"):
+            _flowing(h, s, t)
         _beard(h, s, q, t)
     _hair_front(h, s, hair, q)
     if s["mane"]:
