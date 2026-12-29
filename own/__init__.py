@@ -26,7 +26,10 @@ NAMES = (
     " vafa hamilton abel dirac penrose bogolyubov cauchy witten hegel "
     "rorty ising onsager "
     "kapitza puluj magritte landau wilson parisi anderson "
-    "feigenbaum wu shannon bell_burnell smoluchowski tinguely freud lifshitz"
+    "feigenbaum wu shannon bell_burnell smoluchowski tinguely freud lifshitz "
+    "eco lissajous kusama winfree ligeti archipenko escher kafka tesla benjamin "
+    "calder duchamp charpak kac faraday reich tsingou debord "
+    "wilde joyce beckett swift stoker bacon fitzgerald"
 ).split()
 
 _FILES = {name: import_module("." + name, __name__) for name in NAMES}

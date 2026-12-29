@@ -52,18 +52,18 @@ class CalendarTests(unittest.TestCase):
     def test_people_who_share_a_day_both_get_it(self):
         for (month, day), pair in {
                 (1, 12): ("prymachenko", "levinas"), (1, 18): ("nambu", "deleuze"),
-                (1, 23): ("yukawa", "hilbert"), (3, 21): ("fourier", "zizek"),
+                (1, 23): ("yukawa", "hilbert"), (3, 4): ("gamow", "lissajous"), (3, 21): ("fourier", "zizek"),
                 (3, 23): ("noether", "laplace"), (3, 30): ("banach", "vangogh"),
-                (4, 13): ("ulam", "lacan"), (4, 22): ("kant", "atiyah"),
+                (2, 2): ("puluj", "joyce"), (4, 13): ("beckett", "ulam", "lacan"), (4, 22): ("kant", "atiyah"),
                 (4, 25): ("pauli", "klein"), (4, 26): ("wittgenstein", "aurelius"), (4, 28): ("godel", "voronoi"), (4, 30): ("gauss", "shannon", "guattari"),
-                (5, 11): ("feynman", "dali"), (5, 22): ("green", "tinguely"), (6, 13): ("maxwell", "nash"),
+                (5, 11): ("feynman", "dali"), (5, 22): ("green", "tinguely"), (5, 28): ("smoluchowski", "ligeti", "thales"), (6, 13): ("maxwell", "nash"),
                 (6, 22): ("latour", "minkowski"),
-                (7, 9): ("kapitza", "wheeler"), (7, 15): ("derrida", "bell_burnell"), (8, 4): ("hamilton", "parisi"),
-                (7, 18): ("hooke", "kuhn"), (7, 28): ("popper", "bell"),
+                (7, 9): ("kapitza", "wheeler"), (7, 15): ("derrida", "bell_burnell", "benjamin"), (8, 3): ("kac", "fitzgerald"), (8, 4): ("hamilton", "parisi"),
+                (7, 18): ("hooke", "kuhn"), (7, 28): ("popper", "duchamp", "bell"), (8, 1): ("vafa", "charpak"),
                 (8, 8): ("dirac", "penrose"), (8, 21): ("bogolyubov", "cauchy"),
-                (10, 15): ("foucault", "nietzsche"), (11, 7): ("curie", "camus"),
-                (11, 9): ("lakatos", "weyl"), (12, 10): ("lovelace", "jacobi"),
-                (12, 22): ("ramanujan", "basquiat"),
+                (9, 22): ("seiberg", "faraday"), (10, 14): ("arendt", "tsingou"), (10, 15): ("foucault", "nietzsche"), (11, 7): ("curie", "camus"),
+                (11, 8): ("stoker", "frege"), (11, 9): ("lakatos", "weyl"), (12, 10): ("lovelace", "jacobi"),
+                (12, 22): ("ramanujan", "basquiat"), (12, 28): ("debord", "neumann"),
         }.items():
             for year in (2027, 2028):
                 self.assertEqual([o.person for o in occasions_for(date(year, month, day)) if o.person], list(pair))
@@ -76,10 +76,11 @@ class CalendarTests(unittest.TestCase):
             for n in range(365):
                 day = date(year, 1, 1) + timedelta(n)
                 found = occasions_for(day)
-                # Now and then Easter falls on a day that two people already share.
+                # Some days have three people, and now and then Easter falls on a day that two already share.
                 easter = Occasion("festival", festival="pysanka") in found
-                full = easter or (day.month, day.day) in ((3, 14), (4, 30)) or any(o.person in ANCIENTS or o.kind == "day" and DAYS[o.festival].always for o in found)
-                self.assertLessEqual(len(found), 3 if full else 2)
+                three = (day.month, day.day) in ((3, 14), (4, 13), (4, 30), (7, 15), (7, 28))
+                full = easter or three or any(o.person in ANCIENTS or o.kind == "day" and DAYS[o.festival].always for o in found)
+                self.assertLessEqual(len(found), 4 if easter and three else 3 if full else 2)
                 self.assertEqual(len(set(found)), len(found))
         self.assertEqual(occasions_for(date(2027, 3, 14)),                         [Occasion("birthday", "einstein"), Occasion("birthday", "merleau"),
                           Occasion("festival", festival="pi_day")])
@@ -88,11 +89,11 @@ class CalendarTests(unittest.TestCase):
         days = [occasion_for(date(2027, 1, 1) + timedelta(n)) for n in range(365)]
         self.assertEqual(sum(o is not None and o.kind == "birthday" for o in days),
                          len({(p.born.month, p.born.day) for p in PEOPLE.values() if p.born}))
-        self.assertEqual(sum(o is not None and o.kind == "holiday" for o in days), 10)   # minus New Year and four birthdays
+        self.assertEqual(sum(o is not None and o.kind == "holiday" for o in days), 9)   # minus New Year and five birthdays
         self.assertEqual([o.festival for o in days if o and o.kind == "festival"],
                          ["new_year", "valentine", "shamrock", "cosmos", "pysanka", "vyshyvanka",
                           "sunflower", "mykolai"])   # Einstein, Stiegler, Turing and Hokusai come first on theirs
-        self.assertEqual(sum(o is not None for o in days), 190)
+        self.assertEqual(sum(o is not None for o in days), 198)
 
     def test_themed_days(self):
         for day, name in ((date(2026, 3, 29), "spring_forward"), (date(2028, 10, 29), "fall_back"),
