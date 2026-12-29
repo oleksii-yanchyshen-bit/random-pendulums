@@ -1,6 +1,27 @@
 """Looks and character of the mathematicians, see ``people.py``."""
 
 LOOKS = dict(
+    shannon=dict(
+        skin="#ecb997",
+        hair=("#2a221d", "#40352d", "#5c4e43"),
+        style="side",
+        brow="#2a221d",
+        eye="#5a6a70",
+        line=1.18,
+        recede=0.0,
+        top=1.42,
+        volume=0.8,
+        width=0.57,
+        jaw=0.48,
+        chin=0.27,
+        brow_w=0.11,
+        brow_tilt=0.0,
+        nose=0.18,
+        tip=-0.29,
+        lines=0.5,
+        blush=0.4,
+        wear=dict(kind="suit", main="#7f7360", shirt="#f2f0ea", tie="#6a3a34"),
+    ),
     poincare=dict(
         skin="#e7b391",
         hair=("#5e5146", "#7c6e62", "#9a8c80"),
@@ -938,6 +959,20 @@ LOOKS = dict(
 )
 
 CHARACTER = dict(
+    shannon=dict(
+        thirds=(1.05, 1.05, 1.05),
+        build=(1.02, 0.97, 0.92, 0.86, 0.8),
+        turn=-0.3,
+        tilt=0.03,
+        mouth="smile",
+        mouth_w=0.2,
+        lips=0.7,
+        bags=0.6,
+        jowl=0.4,
+        bulb=1.0,
+        ears=1.2,
+        eye_w=0.14,
+    ),
     poincare=dict(
         thirds=(1.02, 1.05, 1.0),
         build=(1.0, 1.0, 1.02, 1.0, 0.95),

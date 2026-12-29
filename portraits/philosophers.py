@@ -1,6 +1,29 @@
 """Looks and character of the philosophers, see ``people.py``."""
 
 LOOKS = dict(
+    freud=dict(
+        skin="#e8b591",
+        hair=("#c9c4bc", "#e4e0d8", "#f8f5ef"),
+        style="bald",
+        brow="#a49c94",
+        eye="#3a3028",
+        line=1.55,
+        recede=0.0,
+        top=1.42,
+        volume=0.8,
+        width=0.61,
+        jaw=0.52,
+        chin=0.3,
+        brow_w=0.1,
+        brow_tilt=0.0,
+        nose=0.18,
+        tip=-0.29,
+        lines=1.1,
+        blush=0.4,
+        glasses="round",
+        beard=("#c9c4bc", "#eceae4", "#a8a29a", "#dedad2"),
+        wear=dict(kind="suit", main="#6a6258", shirt="#f2f0ea", tie="#26262c"),
+    ),
     foucault=dict(
         skin="#e8b996",
         hair=("#8a7a6c", "#a09080", "#b8a898"),
@@ -948,6 +971,20 @@ LOOKS = dict(
 )
 
 CHARACTER = dict(
+    freud=dict(
+        thirds=(1.2, 1.0, 1.0),
+        build=(1.04, 1.0, 0.96, 0.9, 0.84),
+        turn=0.3,
+        tilt=0.02,
+        mouth="line",
+        mouth_w=0.2,
+        lips=0.7,
+        bags=1.1,
+        jowl=0.4,
+        bulb=1.0,
+        ears=1.0,
+        eye_w=0.14,
+    ),
     feyerabend=dict(
         thirds=(0.95, 1.05, 1.08),
         build=(0.95, 1.0, 1.05, 1.05, 1.0),

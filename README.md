@@ -33,7 +33,7 @@ and a legend; it also takes over by itself if the paper drawing fails.
 
 On some days a hand-painted scene is posted as well, before the random one (`occasions.py`):
 
-- Birthdays of 145 people: scientists and mathematicians, philosophers and artists. A
+- Birthdays of 160 people: scientists and mathematicians, philosophers and artists. A
   painted portrait inside one of 13 elastic scenes (`strings`, `knot`, `stars`, `ufo`,
   `octopus`, `wormhole`, `branes`, `rose`, `balloon`, `stave`, `clocks`, `coils`,
   `apples`), or in a scene made for that person alone.
@@ -46,78 +46,86 @@ On some days a hand-painted scene is posted as well, before the random one (`occ
 
 | Date | Person | Date | Person |
 | --- | --- | --- | --- |
-| 8 Jan | Stephen Hawking | 23 Jun | Alan Turing |
-| 9 Jan | Simone de Beauvoir | 28 Jun | Maria Goeppert Mayer |
-| 12 Jan | Maria Prymachenko | 1 Jul | Gottfried Wilhelm Leibniz |
-| 12 Jan | Emmanuel Levinas | 5 Jul | Gerard 't Hooft |
-| 13 Jan | Paul Feyerabend | 6 Jul | Frida Kahlo |
-| 18 Jan | Yoichiro Nambu | 9 Jul | John Archibald Wheeler |
-| 18 Jan | Gilles Deleuze | 14 Jul | Gustav Klimt |
-| 23 Jan | Hideki Yukawa | 15 Jul | Jacques Derrida |
-| 23 Jan | David Hilbert | 18 Jul | Robert Hooke |
-| 25 Jan | Joseph-Louis Lagrange | 18 Jul | Thomas Kuhn |
-| 29 Jan | Abdus Salam | 21 Jul | Marshall McLuhan |
-| 3 Feb | Simone Weil | 27 Jul | Jean Baudrillard |
-| 9 Feb | Brian Greene | 28 Jul | Karl Popper |
-| 15 Feb | Galileo Galilei | 28 Jul | John Stewart Bell |
-| 19 Feb | David Gross | 30 Jul | Andrew Strominger |
-| 20 Feb | Ludwig Boltzmann | 1 Aug | Cumrun Vafa |
+| 8 Jan | Stephen Hawking | 22 Jun | Hermann Minkowski |
+| 9 Jan | Simone de Beauvoir | 23 Jun | Alan Turing |
+| 12 Jan | Maria Prymachenko | 28 Jun | Maria Goeppert Mayer |
+| 12 Jan | Emmanuel Levinas | 1 Jul | Gottfried Wilhelm Leibniz |
+| 13 Jan | Paul Feyerabend | 5 Jul | Gerard 't Hooft |
+| 18 Jan | Yoichiro Nambu | 6 Jul | Frida Kahlo |
+| 18 Jan | Gilles Deleuze | 9 Jul | John Archibald Wheeler |
+| 22 Jan | Lev Landau | 9 Jul | Pyotr Kapitza |
+| 23 Jan | Hideki Yukawa | 14 Jul | Gustav Klimt |
+| 23 Jan | David Hilbert | 15 Jul | Jacques Derrida |
+| 25 Jan | Joseph-Louis Lagrange | 15 Jul | Jocelyn Bell Burnell |
+| 29 Jan | Abdus Salam | 18 Jul | Robert Hooke |
+| 2 Feb | Ivan Puluj | 18 Jul | Thomas Kuhn |
+| 3 Feb | Simone Weil | 21 Jul | Marshall McLuhan |
+| 9 Feb | Brian Greene | 27 Jul | Jean Baudrillard |
+| 15 Feb | Galileo Galilei | 28 Jul | Karl Popper |
+| 19 Feb | David Gross | 28 Jul | John Stewart Bell |
+| 20 Feb | Ludwig Boltzmann | 30 Jul | Andrew Strominger |
+| 21 Feb | Yevhen Lifshitz | 1 Aug | Cumrun Vafa |
 | 22 Feb | Arthur Schopenhauer | 4 Aug | William Rowan Hamilton |
-| 23 Feb | Kazymyr Malevych | 5 Aug | Niels Henrik Abel |
-| 3 Mar | Georg Cantor | 8 Aug | Paul Dirac |
-| 4 Mar | George Gamow | 8 Aug | Roger Penrose |
-| 7 Mar | Piet Mondrian | 21 Aug | Mykola Bogolyubov |
-| 14 Mar | Albert Einstein | 21 Aug | Augustin-Louis Cauchy |
-| 14 Mar | Maurice Merleau-Ponty | 26 Aug | Edward Witten |
-| 21 Mar | Joseph Fourier | 27 Aug | Georg Wilhelm Friedrich Hegel |
-| 21 Mar | Slavoj Žižek | 6 Sep | Donna Haraway |
-| 23 Mar | Emmy Noether | 7 Sep | Gabriele Veneziano |
-| 23 Mar | Pierre-Simon Laplace | 10 Sep | Juan Maldacena |
-| 26 Mar | Paul Erdős | 11 Sep | Theodor W. Adorno |
-| 28 Mar | Alexander Grothendieck | 15 Sep | Murray Gell-Mann |
-| 30 Mar | Stefan Banach | 17 Sep | Bernhard Riemann |
-| 30 Mar | Vincent van Gogh | 18 Sep | Léon Foucault |
-| 31 Mar | René Descartes | 22 Sep | Nathan Seiberg |
-| 1 Apr | Bernard Stiegler | 24 Sep | Mykhailo Ostrohradsky |
-| 8 Apr | Edmund Husserl | 26 Sep | Martin Heidegger |
-| 9 Apr | Élie Cartan | 27 Sep | Alexander Polyakov |
-| 13 Apr | Stanisław Ulam | 29 Sep | Enrico Fermi |
-| 13 Apr | Jacques Lacan | 2 Oct | Gilbert Simondon |
-| 14 Apr | Christiaan Huygens | 4 Oct | Richard Rorty |
-| 15 Apr | Leonhard Euler | 7 Oct | Niels Bohr |
-| 22 Apr | Immanuel Kant | 14 Oct | Hannah Arendt |
-| 22 Apr | Michael Atiyah | 15 Oct | Michel Foucault |
-| 23 Apr | Max Planck | 15 Oct | Friedrich Nietzsche |
-| 25 Apr | Wolfgang Pauli | 18 Oct | Henri Bergson |
-| 25 Apr | Felix Klein | 19 Oct | Subrahmanyan Chandrasekhar |
-| 26 Apr | Ludwig Wittgenstein | 25 Oct | Évariste Galois |
-| 28 Apr | Kurt Gödel | 30 Oct | William Thurston |
-| 28 Apr | Heorhii Voronyi | 31 Oct | Katsushika Hokusai |
-| 29 Apr | Henri Poincaré | 7 Nov | Marie Skłodowska-Curie |
-| 30 Apr | Carl Friedrich Gauss | 7 Nov | Albert Camus |
-| 30 Apr | Félix Guattari | 8 Nov | Gottlob Frege |
+| 23 Feb | Kazymyr Malevych | 4 Aug | Giorgio Parisi |
+| 3 Mar | Georg Cantor | 5 Aug | Niels Henrik Abel |
+| 4 Mar | George Gamow | 8 Aug | Paul Dirac |
+| 7 Mar | Piet Mondrian | 8 Aug | Roger Penrose |
+| 14 Mar | Albert Einstein | 21 Aug | Mykola Bogolyubov |
+| 14 Mar | Maurice Merleau-Ponty | 21 Aug | Augustin-Louis Cauchy |
+| 21 Mar | Joseph Fourier | 26 Aug | Edward Witten |
+| 21 Mar | Slavoj Žižek | 27 Aug | Georg Wilhelm Friedrich Hegel |
+| 23 Mar | Emmy Noether | 6 Sep | Donna Haraway |
+| 23 Mar | Pierre-Simon Laplace | 7 Sep | Gabriele Veneziano |
+| 26 Mar | Paul Erdős | 10 Sep | Juan Maldacena |
+| 28 Mar | Alexander Grothendieck | 11 Sep | Theodor W. Adorno |
+| 30 Mar | Stefan Banach | 15 Sep | Murray Gell-Mann |
+| 30 Mar | Vincent van Gogh | 17 Sep | Bernhard Riemann |
+| 31 Mar | René Descartes | 18 Sep | Léon Foucault |
+| 1 Apr | Bernard Stiegler | 22 Sep | Nathan Seiberg |
+| 8 Apr | Edmund Husserl | 24 Sep | Mykhailo Ostrohradsky |
+| 9 Apr | Élie Cartan | 26 Sep | Martin Heidegger |
+| 13 Apr | Stanisław Ulam | 27 Sep | Alexander Polyakov |
+| 13 Apr | Jacques Lacan | 29 Sep | Enrico Fermi |
+| 14 Apr | Christiaan Huygens | 2 Oct | Gilbert Simondon |
+| 15 Apr | Leonhard Euler | 4 Oct | Richard Rorty |
+| 22 Apr | Immanuel Kant | 7 Oct | Niels Bohr |
+| 22 Apr | Michael Atiyah | 14 Oct | Hannah Arendt |
+| 23 Apr | Max Planck | 15 Oct | Michel Foucault |
+| 25 Apr | Wolfgang Pauli | 15 Oct | Friedrich Nietzsche |
+| 25 Apr | Felix Klein | 18 Oct | Henri Bergson |
+| 26 Apr | Ludwig Wittgenstein | 19 Oct | Subrahmanyan Chandrasekhar |
+| 28 Apr | Kurt Gödel | 25 Oct | Évariste Galois |
+| 28 Apr | Heorhii Voronyi | 30 Oct | William Thurston |
+| 29 Apr | Henri Poincaré | 31 Oct | Katsushika Hokusai |
+| 30 Apr | Carl Friedrich Gauss | 7 Nov | Marie Skłodowska-Curie |
+| 30 Apr | Félix Guattari | 7 Nov | Albert Camus |
+| 30 Apr | Claude Shannon | 8 Nov | Gottlob Frege |
 | 3 May | Steven Weinberg | 9 Nov | Imre Lakatos |
 | 5 May | Søren Kierkegaard | 9 Nov | Hermann Weyl |
-| 7 May | David Hume | 11 Nov | Hugh Everett III |
-| 10 May | Ernst Ising | 12 Nov | Roland Barthes |
-| 11 May | Richard Feynman | 20 Nov | Benoit Mandelbrot |
+| 6 May | Sigmund Freud | 11 Nov | Hugh Everett III |
+| 7 May | David Hume | 12 Nov | Roland Barthes |
+| 10 May | Ernst Ising | 20 Nov | Benoit Mandelbrot |
+| 11 May | Richard Feynman | 21 Nov | René Magritte |
 | 11 May | Salvador Dalí | 22 Nov | John Schwarz |
 | 12 May | Maryam Mirzakhani | 24 Nov | Baruch Spinoza |
 | 16 May | Joseph Polchinski | 27 Nov | Lars Onsager |
 | 18 May | Bertrand Russell | 2 Dec | Maryna Viazovska |
 | 22 May | Michael Green | 3 Dec | Hryhorii Skovoroda |
-| 23 May | Edward Lorenz | 5 Dec | Werner Heisenberg |
-| 29 May | Peter Higgs | 10 Dec | Ada Lovelace |
-| 1 Jun | Kip Thorne | 10 Dec | Carl Gustav Jacob Jacobi |
-| 6 Jun | Aleksandr Lyapunov | 15 Dec | Freeman Dyson |
-| 13 Jun | James Clerk Maxwell | 16 Dec | Wassily Kandinsky |
-| 13 Jun | John Forbes Nash Jr. | 17 Dec | Sophus Lie |
-| 16 Jun | Leonard Susskind | 22 Dec | Srinivasa Ramanujan |
-| 18 Jun | Jürgen Habermas | 22 Dec | Jean-Michel Basquiat |
-| 19 Jun | Blaise Pascal | 25 Dec | Isaac Newton |
-| 21 Jun | Jean-Paul Sartre | 26 Dec | John Horton Conway |
-| 22 Jun | Bruno Latour | 27 Dec | Johannes Kepler |
-| 22 Jun | Hermann Minkowski | 28 Dec | John von Neumann |
+| 22 May | Jean Tinguely | 5 Dec | Werner Heisenberg |
+| 23 May | Edward Lorenz | 10 Dec | Ada Lovelace |
+| 28 May | Marian Smoluchowski | 10 Dec | Carl Gustav Jacob Jacobi |
+| 29 May | Peter Higgs | 13 Dec | Philip Anderson |
+| 31 May | Chien-Shiung Wu | 15 Dec | Freeman Dyson |
+| 1 Jun | Kip Thorne | 16 Dec | Wassily Kandinsky |
+| 6 Jun | Aleksandr Lyapunov | 17 Dec | Sophus Lie |
+| 8 Jun | Kenneth Wilson | 19 Dec | Mitchell Feigenbaum |
+| 13 Jun | James Clerk Maxwell | 22 Dec | Srinivasa Ramanujan |
+| 13 Jun | John Forbes Nash Jr. | 22 Dec | Jean-Michel Basquiat |
+| 16 Jun | Leonard Susskind | 25 Dec | Isaac Newton |
+| 18 Jun | Jürgen Habermas | 26 Dec | John Horton Conway |
+| 19 Jun | Blaise Pascal | 27 Dec | Johannes Kepler |
+| 21 Jun | Jean-Paul Sartre | 28 Dec | John von Neumann |
+| 22 Jun | Bruno Latour |  |  |
 
 People born on the same day get a post each, and so does a festival that falls on a
 birthday. Newton and Hooke are listed by the calendar then used in England, Leibniz
@@ -355,6 +363,21 @@ episode or a joke of theirs in a technique that suits it. `own/__init__.py` says
 | `rorty` | The mirror of nature breaks at one tap and every piece has its own word for the same tree; Memphis design |
 | `ising` | He really was a shepherd for a time: his sheep stand or hang on one thread, each a pendulum that follows its two neighbours. He puts them all right, then a single one turns over and the wave reaches him; after the Bayeux Tapestry |
 | `onsager` | In two dimensions they do agree: 2640 people in a stadium turn two-sided cards, every card a pendulum with four neighbours, and as the crowd cools his face comes out of the noise, blue or in red negative; a print in two inks |
+| `kapitza` | Thirty-three Cambridge dons hang asleep under their benches, he turns the crank, and the shaking alone keeps them upright, as his pendulum; with the Crocodile, carved in brick |
+| `puluj` | His lamp swings on a double pendulum over a dance, and whoever comes into its beam is a skeleton, with the spoon that nobody has owned up to swallowing |
+| `magritte` | It rains gentlemen in bowler hats on threads, while the apple before the face of the nearest swings aside and shows each time something else |
+| `landau` | Superfluid cats: he turns on the cold, and sixty of them creep up the walls of the glass, over the rim and out; a night after Heorhii Narbut |
+| `wilson` | A quilt of folk dancers in which every four become one while the camera draws back, six times over, and the picture stays the same; he did dance |
+| `parisi` | His hair is nine hundred starlings, each minding its seven nearest neighbours; they fly up over Rome, dodge a falcon and come back to the wrong places; an Italian travel poster |
+| `anderson` | He plays go with a cat on a board of 315 springs: a wave runs to the edges until stones lie at random, and then stays where it was made; after the scroll of frolicking animals |
+| `feigenbaum` | A leaking ceiling follows the logistic map: one victim, two, four, then everybody, and the wet spots on the wallpaper grow into the diagram; a cartoon of the fifties |
+| `wu` | Before a mirror that is unfair by a few parts in a hundred: the lanterns, double pendulums, slowly stop agreeing with their reflections, and so does she; a Shanghai calendar poster |
+| `shannon` | He juggles on a unicycle, all typed on lined paper; noise swallows him and the check brings him back, twice |
+| `bell_burnell` | Little green men live on the lines of her chart recorder, strings of springs, and every 1.337 seconds they are thrown off |
+| `smoluchowski` | He rides a grain of pollen which three hundred molecules hit from all sides, with passengers on double pendulums; a poster of the Secession |
+| `tinguely` | His machine of sixteen wheels shakes harder and harder, flies apart and is put together again; ink, blots and crayon |
+| `freud` | Under the floor of his room a hundred things that want to come up knock at the hatch, and at last sit down politely; hatched like Edward Gorey |
+| `lifshitz` | The universe near its beginning, long one way and flat the other in turns, as a chaotic billiard; it is a box of flowers and birds painted as at Petrykivka, and he goes on writing |
 
 Bosch's birthday is unknown, and Horndeski's is not confirmed well enough, so these
 two only appear on Sundays.
